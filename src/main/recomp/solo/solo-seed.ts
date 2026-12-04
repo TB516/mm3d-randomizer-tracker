@@ -2,6 +2,7 @@ import { Effect, Option, Schema, Stream } from 'effect';
 import { Zip } from 'effect/encoding';
 
 import { readSeedFile } from '../../seed-file';
+import { LogicSettings } from '../logic/settings';
 
 /** The zip has no Archipelago multidata, so it isn't a solo seed. */
 export class SoloMultidataNotFound extends Schema.TaggedError<SoloMultidataNotFound>()(
@@ -33,6 +34,7 @@ const Multidata = Schema.fromJsonString(
       '1': Schema.Record(Schema.String, Schema.Tuple([Schema.Number, Schema.Number, Schema.Number]))
     }),
     precollected_items: Schema.Struct({ '1': Schema.Array(Schema.Number) }),
+    slot_data: Schema.Struct({ '1': LogicSettings }),
     datapackage: Schema.Struct({
       [gameName]: Schema.Struct({ item_name_to_id: NameToId, location_name_to_id: NameToId })
     })
@@ -54,6 +56,8 @@ export type SoloSeed = {
   readonly name: string;
   readonly locations: ReadonlyArray<SoloLocation>;
   readonly startingItems: ReadonlyArray<string>;
+  /** The settings logic reads, from the slot data. */
+  readonly settings: LogicSettings;
 };
 
 /**
@@ -63,7 +67,7 @@ export type SoloSeed = {
  * @param zip - The zip's contents.
  * @returns The multidata's JSON text, without the marker.
  */
-const readMultidataText = Effect.fnUntraced(function* (zip: Uint8Array) {
+export const readMultidataText = Effect.fnUntraced(function* (zip: Uint8Array) {
   const text = yield* Stream.make(zip).pipe(
     Stream.pipeThroughChannel(Zip.decode()),
     Stream.filter((entry) => entry.header.path.endsWith('.archipelago')),
@@ -133,5 +137,10 @@ export const loadSoloSeed = Effect.fn('loadSoloSeed')(function* (path: string) {
 
   const startingItems = yield* Effect.forEach(multidata.precollected_items['1'], itemName);
 
-  return { name: multidata.seed_name, locations, startingItems } satisfies SoloSeed;
+  return {
+    name: multidata.seed_name,
+    locations,
+    startingItems,
+    settings: multidata.slot_data['1']
+  } satisfies SoloSeed;
 });

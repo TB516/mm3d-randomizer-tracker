@@ -1,0 +1,68 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
+import { Effect, Schema } from 'effect';
+import { describe, expect, it } from 'vitest';
+
+import { loadSoloSeed, readMultidataText } from '../solo/solo-seed';
+import { findLocationsInLogic, victoryLocation } from './engine';
+
+/**
+ * Test seeds, one folder each under `fixtures/recomp/`: the seed's `AP_<seed>_solo.zip`, from runs
+ * that are finished so spoilers don't matter. `RECOMP_SEED` adds the path to one more, to replay a
+ * seed that can't be checked in.
+ */
+const fixturesFolder = new URL('../../../../fixtures/recomp/', import.meta.url);
+const seedPaths = [
+  ...(existsSync(fixturesFolder) ? readdirSync(fixturesFolder) : []).flatMap((name) => {
+    const folder = new URL(`${name}/`, fixturesFolder);
+    return readdirSync(folder)
+      .filter((file) => file.endsWith('_solo.zip'))
+      .map((file) => new URL(file, folder).pathname);
+  }),
+  ...(process.env['RECOMP_SEED'] ? [process.env['RECOMP_SEED']] : [])
+];
+
+/** The playthrough in the multidata: each sphere's location IDs, by player. */
+const Spheres = Schema.fromJsonString(
+  Schema.Struct({ spheres: Schema.Array(Schema.Struct({ '1': Schema.Array(Schema.Number) })) })
+);
+
+describe.skipIf(seedPaths.length === 0)('recomp logic', () => {
+  it.each(seedPaths)(
+    "reaches each of the playthrough's spheres in %s with only the items from earlier ones",
+    async (path) => {
+      const seed = await loadSoloSeed(path).pipe(
+        Effect.provide(NodeFileSystem.layer),
+        Effect.runPromise
+      );
+      const { spheres } = await readMultidataText(readFileSync(path)).pipe(
+        Effect.flatMap(Schema.decodeEffect(Spheres)),
+        Effect.runPromise
+      );
+      expect(spheres.length).toBeGreaterThan(0);
+
+      const locationsById = new Map(seed.locations.map((location) => [location.id, location]));
+      const logicSeed = {
+        settings: seed.settings,
+        locations: new Set(seed.locations.map((location) => location.name))
+      };
+
+      const found = [...seed.startingItems];
+      for (const [sphere, ids] of spheres.entries()) {
+        const locations = ids['1'].flatMap((id) => locationsById.get(id) ?? []);
+        expect(locations.length, `sphere ${sphere + 1}`).toBe(ids['1'].length);
+
+        const inLogic = findLocationsInLogic(logicSeed, found);
+        expect(
+          locations.filter(({ name }) => !inLogic.has(name)).map(({ name }) => name),
+          `sphere ${sphere + 1}`
+        ).toEqual([]);
+
+        found.push(...locations.map((location) => location.item));
+      }
+
+      expect(findLocationsInLogic(logicSeed, found).has(victoryLocation)).toBe(true);
+    }
+  );
+});

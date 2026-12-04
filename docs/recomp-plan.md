@@ -170,6 +170,29 @@ generator.
 
 Check: the replay passes, and checks come into logic while playing.
 
+Done (checks, tests, and the build pass; the replay passes all 15 spheres of the test seed, run
+locally with `RECOMP_SEED` since the run isn't finished; checks coming into logic while playing
+waits for step 7). What shifted:
+
+- Generated from the solo save folder's `minipelago.zip` (0.9.5a), which holds the same
+  `worlds/mm_recomp/` files as the release's apworld. Neither carries a version, so it's an argument
+  to the script. 46 regions, 420 locations, and 112 items.
+- Rules read `state.has(item, count)`, `state.canReach(region)`, `state.canReachLocation(name)`,
+  `state.settings`, and the helpers under their names in camel case (`state.hasBottle()`), so they
+  read like the Python. Each name is typed from the generated tables, so a rule naming something
+  that doesn't exist fails the type check.
+- Two quirks in 0.9.5a's rules: one `state.has("Great Fairy's Mask")` names no item (it's
+  `Great Fairy Mask`), so Archipelago reads it as false, and the converter folds it out of the rule
+  the same way.
+  The rule for `Goron Village Freestanding HP (Spring)` is for a location that doesn't exist, which
+  `set_rules` never looks up, so the converter drops it.
+- Settings decode in `recomp/logic/settings.ts`, which the solo seed and later the server's slot
+  data share. `logic_difficulty` isn't decoded, since both modes follow the rules.
+- The engine only searches the seed's locations, plus `Defeat Majora` (the `Victory` event).
+- What a check needs is returned by apworld item name; step 7 maps names to the page's item keys
+  and icons. The automated test of apworld items against step 3's names moves to step 7 with that
+  mapping.
+
 ## 6. Zones
 
 Sort the apworld's locations into the existing zones (the Termina map is the same game), by each
