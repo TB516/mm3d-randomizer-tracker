@@ -1,6 +1,7 @@
 import type { CheckNeeds, NeededItem } from '../../shared/tracker-state';
 import { findLocationsInLogic, type LogicSeed } from './engine';
 import { type ItemKey, itemKeys, items } from './generated/items';
+import { itemNameOf } from './item-names';
 
 /** A check to work out the needs of. Reaching any of its locations is enough. */
 type NeedsQuery = { readonly id: number; readonly locations: ReadonlyArray<string> };
@@ -18,7 +19,7 @@ const toNeededItems = (counts: ReadonlyMap<ItemKey, number>) => {
     if (!count) continue;
 
     const { name } = items[key];
-    byName.set(name, { key, name, count: (byName.get(name)?.count ?? 0) + count });
+    byName.set(name, { key: itemNameOf(key), name, count: (byName.get(name)?.count ?? 0) + count });
   }
 
   return [...byName.values()];

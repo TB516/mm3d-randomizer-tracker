@@ -76,7 +76,8 @@ game's own item name, and hand-written rules and the page's tile list do the res
 
 - **Generated, and kept small:** a script reads `sGetItemTable` in the N64 decompilation
   (`zeldaret/mm`, `z_player.c`) and writes get-item ID to item name, like `0x41` to
-  `ITEM_HOOKSHOT`. About 186 entries, nothing else.
+  `ITEM_HOOKSHOT` (147 entries, nothing else). Each game keeps a short exception list where its
+  randomizer reuses empty or repurposed get-item IDs (details in `recomp-research.md`).
 - **Names in code:** the decompilation's names as they are (`ITEM_DEED_LAND`), the same ones the
   recomp mod's source uses, so they're searchable in both.
 - **Rules in main, by hand:** what an item adds to the inventory where its name doesn't say. Masks
@@ -91,10 +92,10 @@ game's own item name, and hand-written rules and the page's tile list do the res
   item, which replaces the icon list in `item-icons.ts`. A check's text keeps the randomizer's
   own name for the item.
 - **MM3D** moves onto it: its generated items already carry their get-item IDs.
-- A test checks that every MM3D item and every apworld item resolves to a name the rules or the
-  tiles cover.
+- A test checks that every MM3D item resolves to a name the rules or the tiles cover (apworld
+  items were verified against v0.9.5a's `Items.py` and join the automated test in step 5).
 
-Check: MM3D's inventory and icons show the same as before while playing.
+Done (checks and tests pass; live MM3D play check still open).
 
 ## 4. Sources, games, and sessions
 

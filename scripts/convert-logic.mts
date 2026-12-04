@@ -501,15 +501,21 @@ export const readLogicValues = (count: (variable: LogicVariable) => number): Log
 ${[...variables].map(([name, type]) => `  ${name}: count('${name}')${type === 'flag' ? ' > 0' : ''}`).join(',\n')}
 });
 
-/** Every item by the generator's key, with its name in the seed and the variable it sets. */
+/**
+ * Every item by the generator's key, with its name in the seed, the variable it sets, and its
+ * get-item ID.
+ */
 export const items = {
 ${[...items]
   .map(
     ([key, item]) =>
-      `  ${key}: { name: ${quote(item.name)}, variable: ${item.variable === null ? 'null' : quote(item.variable)} }`
+      `  ${key}: { name: ${quote(item.name)}, variable: ${item.variable === null ? 'null' : quote(item.variable)}, getItemId: ${item.getItemId} }`
   )
   .join(',\n')}
-} as const satisfies Record<string, { name: string; variable: LogicVariable | null }>;
+} as const satisfies Record<
+  string,
+  { name: string; variable: LogicVariable | null; getItemId: number }
+>;
 
 export type ItemKey = keyof typeof items;
 

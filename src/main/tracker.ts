@@ -1,10 +1,12 @@
 import { Context, Effect, FiberHandle, Layer, Option, Stream } from 'effect';
 
+import type { ItemName } from '../shared/items';
 import type { CheckNeeds, ChecksNeeds, TrackerState } from '../shared/tracker-state';
 import { addFoundItems, type FoundItem } from './found-items';
 import { GameConnection, type GameStatus } from './game/connection';
 import { findChecksNeeds } from './logic/check-needs';
 import { findItemKey, findLocationsInLogic, type LogicSeed } from './logic/engine';
+import { itemNameOf } from './logic/item-names';
 import { CurrentSeed, type SeedStatus } from './seed/current-seed';
 import type { SeedCheck } from './seed/place-in-zone';
 
@@ -28,6 +30,19 @@ const findCollected = (checks: ReadonlyArray<SeedCheck>, game: GameStatus) => {
 };
 
 /**
+ * Finds the game's name for an item by its name in the seed.
+ *
+ * @param seedName - The item's name in the seed, such as "Hookshot".
+ * @returns Its name, such as `ITEM_HOOKSHOT`, or null for an item with none.
+ */
+const findItemName = (seedName: string) => {
+  const key = findItemKey(seedName);
+  return key && itemNameOf(key);
+};
+
+const startingHeartItems = new Set<ItemName>(['ITEM_HEART_CONTAINER', 'ITEM_HEART_PIECE_2']);
+
+/**
  * Lists the items found at collected checks and the starting items. Only collected checks count,
  * so this never tells the player anything they haven't picked up.
  *
@@ -41,11 +56,15 @@ const findFoundItems = (
   collected: ReadonlyArray<boolean>,
   logic: LogicSeed
 ): ReadonlyArray<FoundItem> => [
-  ...logic.startingItems.map((key) => ({ key, source: 'starting' as const })),
+  // The save holds the starting hearts, which logic counts its own way below three hearts.
+  ...logic.startingItems.flatMap((key) => {
+    const name = itemNameOf(key);
+    return name && !startingHeartItems.has(name) ? [{ name, source: 'starting' as const }] : [];
+  }),
   // A shared item counts once, at the check the overall total counts it at.
   ...checks.flatMap((check, at) => {
-    const key = findItemKey(check.item);
-    return collected[at] && !check.countedElsewhere && key ? [{ key, source: at }] : [];
+    const name = findItemName(check.item);
+    return collected[at] && !check.countedElsewhere && name ? [{ name, source: at }] : [];
   })
 ];
 
@@ -93,7 +112,7 @@ const toTrackerState = (seed: SeedStatus, game: GameStatus): TrackerState => {
       inLogic: inLogic(check),
       countedElsewhere: check.countedElsewhere,
       // Only a collected check says what it gave, so the page never learns an item early.
-      item: collected[at] ? { key: findItemKey(check.item), name: check.item } : null
+      item: collected[at] ? { key: findItemName(check.item), name: check.item } : null
     })),
     inventory: shown?.inventory ?? null,
     bottleContents: shown?.bottleContents ?? [],

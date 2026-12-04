@@ -1,14 +1,15 @@
 import type { DungeonPart, Inventory, Upgrade } from './inventory';
-import type { BossRemains, InventoryItem, Song, Temple } from './items';
+import type { BossRemains, InventoryItem, ItemName, Song, Temple } from './items';
 import type { ZoneId } from './zones';
 
 /** An item, as the page shows it. */
 export type ItemInfo = {
   /**
-   * The generator's name for the item, such as `HOOKSHOT`, which picks its icon. Null for an item
-   * the generator's item list doesn't have, which shows by name.
+   * The game's name for the item, such as `ITEM_HOOKSHOT`, which picks its icon. Null for an item
+   * the game has no name for, which shows by name.
    */
-  readonly key: string | null;
+  readonly key: ItemName | null;
+  /** The randomizer's own name for the item. */
   readonly name: string;
 };
 
@@ -51,8 +52,9 @@ export type ItemSources = Readonly<Partial<Record<SourceId, ReadonlyArray<ItemSo
 
 /** An item that would help bring a check into logic. */
 export type NeededItem = {
-  /** The generator's name for the item, such as `HOOKSHOT`, which picks its icon. */
-  readonly key: string;
+  /** The game's name for the item, such as `ITEM_HOOKSHOT`, which picks its icon, or null if none. */
+  readonly key: ItemName | null;
+  /** The randomizer's own name for the item. */
   readonly name: string;
   /** How many are needed, such as Skulltula tokens. Always 1 for an item that works alone. */
   readonly count: number;
