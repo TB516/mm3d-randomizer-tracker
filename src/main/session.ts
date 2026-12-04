@@ -2,6 +2,7 @@ import { Context, Effect, Exit, Layer, Scope, Semaphore, Stream, SubscriptionRef
 
 import type { ChecksNeeds, SessionChoice, TrackerState } from '../shared/tracker-state';
 import { mm3dSession } from './mm3d/session';
+import { recompSoloSession } from './recomp/solo/session';
 import { Settings } from './settings';
 import { Tracker } from './tracker';
 
@@ -18,6 +19,8 @@ const sessionLayer = (choice: SessionChoice) => {
   switch (choice.kind) {
     case 'mm3d':
       return mm3dSession(choice);
+    case 'recomp-solo':
+      return recompSoloSession(choice);
   }
 };
 
@@ -48,7 +51,10 @@ export class Session extends Context.Service<
     readonly findNeeds: (ids: ReadonlyArray<number>) => Effect.Effect<ChecksNeeds>;
   }
 >()('mm3d-randomizer-tracker/main/Session') {
-  /** Session live layer. Opens the last session from an earlier launch, if there is one. */
+  /**
+   * Session live layer. Opens the last session from an earlier launch, if there is one. Takes the
+   * settings from the app's layer, which the page's commands share.
+   */
   static readonly layer = Layer.effect(
     Session,
     Effect.gen(function* () {
@@ -126,5 +132,5 @@ export class Session extends Context.Service<
         findNeeds
       });
     })
-  ).pipe(Layer.provide(Settings.layer));
+  );
 }

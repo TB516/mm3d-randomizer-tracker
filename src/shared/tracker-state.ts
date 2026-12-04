@@ -72,8 +72,22 @@ export type CheckNeeds =
 /** The needs of checks out of logic, by their `id`. */
 export type ChecksNeeds = Readonly<Record<number, CheckNeeds>>;
 
+/** The kinds of session the tracker can open from a seed file. */
+export const sessionKinds = ['mm3d', 'recomp-solo'] as const;
+
+/**
+ * A kind of session: MM3D (a `code.ips` and Azahar), or a Majora's Mask: Recompiled solo seed (its
+ * `AP_<seed>_solo.zip` and the save next to it).
+ */
+export type SessionKind = (typeof sessionKinds)[number];
+
 /** A session the tracker can open: which kind it is, and its seed file. */
-export type SessionChoice = { readonly kind: 'mm3d'; readonly path: string };
+export type SessionChoice = {
+  readonly [Kind in SessionKind]: { readonly kind: Kind; readonly path: string };
+}[SessionKind];
+
+/** The sessions opened most recently of each kind, newest first. */
+export type RecentSessions = Readonly<Record<SessionKind, ReadonlyArray<SessionChoice>>>;
 
 /**
  * How far a session's source got in reading the seed and the player's progress. Every source uses

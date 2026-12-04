@@ -1,7 +1,7 @@
 import { Context, Effect, FiberHandle, Option, Stream } from 'effect';
 
 import type { CheckNeeds, ChecksNeeds, SessionChoice, TrackerState } from '../shared/tracker-state';
-import { addFoundItems, type FoundItem } from './found-items';
+import { addFoundItems, emptyInventory, type FoundItem } from './found-items';
 import type { Game, GameCheck } from './game';
 import type { Source, SourceState } from './source';
 
@@ -79,11 +79,15 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
       const collected = progress && game.collected(seed, progress.checked);
       // Null until tracking, since nothing is known about what's been found.
       const inLogic = progress && game.inLogic(seed, progress.checked);
-      // TODO(step 7): recomp sources have no live inventory, so it'll be built from found items.
+      // A source with no live inventory builds it from what's been found alone.
       const shown =
-        progress?.held &&
+        progress &&
         collected &&
-        addFoundItems(progress.held, findFoundItems(checks, collected, game.startingItems(seed)));
+        addFoundItems(
+          progress.held ?? emptyInventory,
+          findFoundItems(checks, collected, game.startingItems(seed)),
+          game.baseHearts
+        );
 
       return {
         ...empty,

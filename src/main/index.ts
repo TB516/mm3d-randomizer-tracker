@@ -1,12 +1,13 @@
 import { electronApp, optimizer } from '@electron-toolkit/utils';
-import { ManagedRuntime } from 'effect';
+import { Layer, ManagedRuntime } from 'effect';
 import { app, BrowserWindow } from 'electron';
 
 import { setupIpc } from './ipc';
 import { Session } from './session';
+import { Settings } from './settings';
 import { createWindow } from './window';
 
-const runtime = ManagedRuntime.make(Session.layer);
+const runtime = ManagedRuntime.make(Session.layer.pipe(Layer.provideMerge(Settings.layer)));
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('io.github.tb516.mm3d_randomizer_tracker');

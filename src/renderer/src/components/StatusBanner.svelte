@@ -1,8 +1,15 @@
 <script lang="ts">
   import type { TrackerState } from '../../../shared/tracker-state';
 
-  /** The open session's state, or null with none open. */
-  let { state }: { state: TrackerState | null } = $props();
+  let {
+    state,
+    onswitch
+  }: {
+    /** The open session's state, or null with none open. */
+    state: TrackerState | null;
+    /** Opens the landing screen to choose another session. */
+    onswitch: () => void;
+  } = $props();
 
   const status = $derived(state?.status);
 </script>
@@ -10,15 +17,15 @@
 <!-- One line about whatever is stopping tracking, with the fix when there is one. -->
 {#if !status}
   <div class="banner">
-    <p>Choose your seed's <code>code.ips</code> to start tracking.</p>
-    <button onclick={() => window.api.chooseSeed()}>Choose seed</button>
+    <p>Choose a seed to start tracking.</p>
+    <button onclick={onswitch}>Choose seed</button>
   </div>
 {:else if status.status === 'loading'}
   <div class="banner"><p>Loading the seed…</p></div>
 {:else if status.status === 'error'}
   <div class="banner problem">
     <p><b>Couldn't load the seed.</b> {status.message}</p>
-    <button onclick={() => window.api.chooseSeed()}>Choose seed</button>
+    <button onclick={onswitch}>Choose another seed</button>
   </div>
 {:else if status.status === 'waitingForAzahar'}
   <div class="banner">
@@ -30,7 +37,9 @@
   <div class="banner"><p><b>Waiting for a save.</b> Load a save file in the game.</p></div>
 {:else if status.status === 'waitingForSession'}
   <div class="banner">
-    <p><b>Waiting for the session.</b> Load this seed's session in the game.</p>
+    <p>
+      <b>Waiting for the session.</b> Start Majora's Mask: Recompiled and load this seed's solo session.
+    </p>
   </div>
 {:else if status.status === 'failed'}
   <div class="banner problem">

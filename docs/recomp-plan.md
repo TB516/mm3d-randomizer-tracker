@@ -260,6 +260,33 @@ for step 7, which shows recomp checks on the page). What shifted:
 Check: play a solo seed from start to Clock Town's exit with the tracker open, and the inventory
 matches the game's.
 
+Built (checks, tests, and the build pass; the live play check is still open). Checked once against
+the test seed's zip and save in a throwaway test: all 358 locations sort into zones, the 7 checked
+show their items, and the inventory matches what the game's own save held (Ocarina, Kokiri Sword,
+Hero's Shield, the two starting songs, 3 hearts, 1 Ocean Skulltula token). What shifted:
+
+- `Game` gained `baseHearts`, the hearts before any heart item: 0 for MM3D, whose save reports the
+  starting hearts, and 1 for recomp. With `held: null`, the tracker builds the inventory from an
+  empty one plus what's been found.
+- `recomp/game.ts` takes a `RecompSeed` (locations, starting items, settings), which the solo seed
+  already is and the multiworld source can build. It keeps each seed's checks and logic input, so a
+  poll only reruns logic. What a check needs counts the items at unchecked locations as still out
+  there, which multiworld will replace with totals less what's been received.
+- `recomp/item-names.ts` decodes each apworld item's code by its prefix, with exceptions by name for
+  the progressive items (which use their first level's get-item ID) and the two tokens. A test
+  checks every apworld item with an ID resolves to a name the rules or the tiles cover.
+- Recomp checks keep their full apworld names, since the zones don't line up with a prefix the way
+  MM3D's do.
+- The solo source only publishes when the checked locations change, so the page and logic don't
+  rerun twice a second. A file that isn't a zip gets its own message.
+- Settings keep `recent` (one list, up to 3 of each kind, newest first) and `folders` (the last
+  folder per kind), and build once in the app's runtime so IPC and the session share them. Recents
+  only take sessions that loaded, the same as the last session.
+- The landing screen follows the approved mockup, under the app's current name. The error banner's
+  button opens it, so a missing or unreadable last seed leads back to it. Clicking the open session
+  in a recent list just goes back to the tracker.
+- Icons stay the 3DS ones for now.
+
 ## 8. Multiworld (later)
 
 - The multiworld source and session: connect to the Archipelago server with the `archipelago.js`

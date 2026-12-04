@@ -2,6 +2,7 @@
   import type { TrackerState } from '../../shared/tracker-state';
   import type { ZoneId } from '../../shared/zones';
   import Inventory from './components/Inventory.svelte';
+  import Landing from './components/Landing.svelte';
   import MapView from './components/MapView.svelte';
   import RoutePanel from './components/RoutePanel.svelte';
   import StatusBanner from './components/StatusBanner.svelte';
@@ -17,6 +18,11 @@
   let selected = $state<ZoneId | null>(null);
   /** A check lit up in the selected zone, after clicking an inventory tile found there. */
   let lit = $state<number | null>(null);
+  /** Whether the landing screen is open over a running session, to switch to another. */
+  let switching = $state(false);
+  const openSwitcher = () => {
+    switching = true;
+  };
 
   $effect(() =>
     window.api.watchTracker((next) => {
@@ -41,7 +47,11 @@
     if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
   });
   const seedPath = $derived(tracker?.session.path ?? null);
-  $effect(() => route.open(seedPath));
+  $effect(() => {
+    route.open(seedPath);
+    selected = null;
+    lit = null;
+  });
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
   const selectedGroup = $derived(groups.find((group) => group.zone.id === selected));
@@ -52,43 +62,53 @@
   );
 </script>
 
-<div class="app">
-  <TopBar state={tracker} />
+{#if tracker === null || (tracker && switching)}
+  <!-- With a session open, it keeps running behind the landing screen until another is chosen. -->
+  <Landing
+    active={tracker?.session ?? null}
+    activeErrored={tracker?.status.status === 'error'}
+    onback={tracker ? () => (switching = false) : null}
+    onopened={() => (switching = false)}
+  />
+{:else}
+  <div class="app">
+    <TopBar state={tracker} onswitch={openSwitcher} />
 
-  <div class="body">
-    <main>
-      <!-- The status floats over the map instead of pushing it down. -->
-      <MapView {groups} inventory={tracker?.inventory ?? null} bind:selected>
-        {#snippet notice()}
-          {#if tracker !== undefined}<StatusBanner state={tracker} />{/if}
-        {/snippet}
-      </MapView>
-      <div class="panel">
-        <Inventory
-          inventory={tracker?.inventory ?? null}
-          bottleContents={tracker?.bottleContents ?? []}
-        />
-      </div>
-    </main>
+    <div class="body">
+      <main>
+        <!-- The status floats over the map instead of pushing it down. -->
+        <MapView {groups} inventory={tracker?.inventory ?? null} bind:selected>
+          {#snippet notice()}
+            {#if tracker !== undefined}<StatusBanner state={tracker} onswitch={openSwitcher} />{/if}
+          {/snippet}
+        </MapView>
+        <div class="panel">
+          <Inventory
+            inventory={tracker?.inventory ?? null}
+            bottleContents={tracker?.bottleContents ?? []}
+          />
+        </div>
+      </main>
 
-    <aside class="panel">
-      {#if selectedGroup}
-        <ZoneChecks
-          group={selectedGroup}
-          {neighbors}
-          inventory={tracker?.inventory ?? null}
-          {lit}
-          onselect={(zone) => (selected = zone)}
-          onclose={() => (selected = null)}
-        />
-      {:else if groups.length > 0}
-        <RoutePanel onselect={(zone) => (selected = zone)} />
-      {:else}
-        <p class="empty">Each area's checks show here once a seed is loaded.</p>
-      {/if}
-    </aside>
+      <aside class="panel">
+        {#if selectedGroup}
+          <ZoneChecks
+            group={selectedGroup}
+            {neighbors}
+            inventory={tracker?.inventory ?? null}
+            {lit}
+            onselect={(zone) => (selected = zone)}
+            onclose={() => (selected = null)}
+          />
+        {:else if groups.length > 0}
+          <RoutePanel onselect={(zone) => (selected = zone)} />
+        {:else}
+          <p class="empty">Each area's checks show here once a seed is loaded.</p>
+        {/if}
+      </aside>
+    </div>
   </div>
-</div>
+{/if}
 
 <style>
   .app {

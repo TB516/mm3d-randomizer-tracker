@@ -1,62 +1,175 @@
-import { Effect, Fiber, type ManagedRuntime, Stream } from 'effect';
-import { BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron';
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
+import * as NodePath from '@effect/platform-node/NodePath';
+import {
+  Effect,
+  Fiber,
+  FileSystem,
+  type ManagedRuntime,
+  Option,
+  Path,
+  Schema,
+  Stream
+} from 'effect';
+import { app, BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron';
 
 import { channels } from '../shared/ipc';
+import { type SessionKind, sessionKinds } from '../shared/tracker-state';
 import { Session } from './session';
+import { RememberedSession, Settings } from './settings';
 
-const seedDialogOptions: OpenDialogOptions = {
-  title: 'Choose a seed',
-  properties: ['openFile'],
-  filters: [{ name: 'Seed patch (code.ips)', extensions: ['ips'] }]
+/** Each kind's file picker. */
+const seedDialogOptions: Record<SessionKind, OpenDialogOptions> = {
+  mm3d: {
+    title: 'Choose an MM3D seed',
+    properties: ['openFile'],
+    filters: [{ name: 'Seed patch (code.ips)', extensions: ['ips'] }]
+  },
+  'recomp-solo': {
+    title: 'Choose a Majora’s Mask: Recompiled solo seed',
+    properties: ['openFile'],
+    filters: [{ name: 'Solo seed (AP_…_solo.zip)', extensions: ['zip'] }]
+  }
 };
 
 /**
- * Asks the player for a seed file and opens a session for it. Does nothing if they cancel.
+ * Finds where MMRecompRando keeps solo seeds by default: the save folder in Zelda64Recompiled's
+ * app folder, when the game isn't portable and `APP_FOLDER_PATH` doesn't move it.
+ *
+ * @param path - Joins paths.
+ * @returns The folder, or undefined on a platform without one.
+ */
+const recompSaveFolder = (path: Path.Path) => {
+  if (process.platform === 'win32') {
+    const localAppData = process.env['LOCALAPPDATA'];
+    return localAppData && path.join(localAppData, 'Zelda64Recompiled', 'saves', 'mm_recomp_rando');
+  }
+  if (process.platform === 'linux') {
+    return path.join(
+      app.getPath('home'),
+      '.config',
+      'Zelda64Recompiled',
+      'saves',
+      'mm_recomp_rando'
+    );
+  }
+
+  return undefined;
+};
+
+/**
+ * Picks the folder a kind's file picker starts in: the one it last chose from, or for recomp solo
+ * the game's save folder if it exists. Otherwise Electron picks.
+ *
+ * @param kind - The kind of session.
+ * @returns The folder, or undefined to leave it to Electron.
+ */
+const startFolder = Effect.fn('startFolder')(function* (kind: SessionKind) {
+  const settings = yield* Settings;
+  const remembered = yield* settings.folder(kind);
+  if (remembered !== undefined || kind !== 'recomp-solo') return remembered;
+
+  const fs = yield* FileSystem.FileSystem;
+  const folder = recompSaveFolder(yield* Path.Path);
+  if (!folder) return undefined;
+
+  const exists = yield* fs.exists(folder).pipe(Effect.orElseSucceed(() => false));
+  return exists ? folder : undefined;
+});
+
+/**
+ * Asks the player for a seed file of one kind and opens a session for it. Does nothing if they
+ * cancel.
  *
  * @param window - The window the file picker belongs to, so it stays in front of it.
+ * @param kind - The kind of session to open.
+ * @returns Whether a session was opened, which it isn't when the picker is cancelled.
  */
-const chooseSeed = Effect.fn('chooseSeed')(function* (window: BrowserWindow | null) {
-  const result = yield* Effect.promise(() => {
-    if (!window) return dialog.showOpenDialog(seedDialogOptions);
+const chooseSeed = Effect.fn('chooseSeed')(
+  function* (window: BrowserWindow | null, kind: SessionKind) {
+    const defaultPath = yield* startFolder(kind);
+    const options = {
+      ...seedDialogOptions[kind],
+      ...(defaultPath === undefined ? {} : { defaultPath })
+    };
+    const result = yield* Effect.promise(() => {
+      if (!window) return dialog.showOpenDialog(options);
 
-    return dialog.showOpenDialog(window, seedDialogOptions);
-  });
+      return dialog.showOpenDialog(window, options);
+    });
 
-  // A cancelled picker returns no paths.
-  const [path] = result.filePaths;
-  if (!path) return;
+    // A cancelled picker returns no paths.
+    const [path] = result.filePaths;
+    if (!path) return false;
 
-  const session = yield* Session;
-  yield* session.open({ kind: 'mm3d', path });
-});
+    const settings = yield* Settings;
+    yield* settings.rememberFolder(kind, (yield* Path.Path).dirname(path));
+
+    const session = yield* Session;
+    yield* session.open({ kind, path });
+    return true;
+  },
+  Effect.provide([NodeFileSystem.layer, NodePath.layer])
+);
+
+/**
+ * Sends a stream over the port the page sent, starting with its current value. The port closes
+ * when the page reloads or closes, and that stops sending.
+ *
+ * @param runtime - The app's Effect runtime.
+ * @param port - The page's end of the channel.
+ * @param stream - What to send.
+ */
+const sendOverPort = <A>(
+  runtime: ManagedRuntime.ManagedRuntime<Session | Settings, never>,
+  port: Electron.MessagePortMain,
+  stream: Stream.Stream<A, never, Session | Settings>
+) => {
+  const fiber = runtime.runFork(
+    Stream.runForEach(stream, (value) => Effect.sync(() => port.postMessage(value)))
+  );
+
+  port.on('close', () => runtime.runFork(Fiber.interrupt(fiber)));
+  port.start();
+};
+
+const decodeKind = Schema.decodeUnknownOption(Schema.Literals(sessionKinds));
+const decodeSession = Schema.decodeUnknownOption(RememberedSession);
 
 /**
  * Registers the main process's IPC handlers.
  *
  * @param runtime - The app's Effect runtime, which owns the services the handlers use.
  */
-export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<Session, never>) => {
-  // Sends the session's state over the port the page sent, starting with the current state. The
-  // port closes when the page reloads or closes, and that stops sending.
+export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<Session | Settings, never>) => {
   ipcMain.on(channels.watchTracker, (event) => {
     const [port] = event.ports;
     if (!port) return;
 
-    const send = Effect.gen(function* () {
-      const session = yield* Session;
-      yield* Stream.runForEach(session.changes, (state) =>
-        Effect.sync(() => port.postMessage(state))
-      );
-    });
-    const fiber = runtime.runFork(send);
-
-    port.on('close', () => runtime.runFork(Fiber.interrupt(fiber)));
-    port.start();
+    sendOverPort(runtime, port, Stream.unwrap(Session.useSync((session) => session.changes)));
   });
 
-  // The commands return nothing. What they change reaches the page through the state above.
-  ipcMain.handle(channels.chooseSeed, (event) =>
-    runtime.runPromise(chooseSeed(BrowserWindow.fromWebContents(event.sender)))
+  ipcMain.on(channels.watchRecentSessions, (event) => {
+    const [port] = event.ports;
+    if (!port) return;
+
+    sendOverPort(runtime, port, Stream.unwrap(Settings.useSync((settings) => settings.recent)));
+  });
+
+  // The commands return nothing more than whether they did anything. What they change reaches the
+  // page through the states above.
+  ipcMain.handle(channels.chooseSeed, (event, kind: unknown) =>
+    Option.match(decodeKind(kind), {
+      onNone: () => false,
+      onSome: (kind) =>
+        runtime.runPromise(chooseSeed(BrowserWindow.fromWebContents(event.sender), kind))
+    })
+  );
+
+  ipcMain.handle(channels.openSession, (_event, choice: unknown) =>
+    Option.match(decodeSession(choice), {
+      onNone: () => undefined,
+      onSome: (choice) => runtime.runPromise(Session.use((session) => session.open(choice)))
+    })
   );
 
   ipcMain.handle(channels.restartTracking, () =>

@@ -1,23 +1,76 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
 import * as NodePath from '@effect/platform-node/NodePath';
-import { Context, Effect, FileSystem, Layer, Path, Schema } from 'effect';
+import { Context, Effect, FileSystem, Layer, Path, Schema, Stream, SubscriptionRef } from 'effect';
 import { app } from 'electron';
 
-import type { SessionChoice } from '../shared/tracker-state';
+import {
+  type RecentSessions,
+  type SessionChoice,
+  type SessionKind,
+  sessionKinds
+} from '../shared/tracker-state';
 
 const settingsFileName = 'settings.json';
 
-/** A session to open again, as the settings file stores it. */
-const RememberedSession = Schema.Struct({
-  kind: Schema.Literal('mm3d'),
+/** How many recent sessions of each kind the landing screen lists. */
+const recentPerKind = 3;
+
+/** A session to open again, as the settings file stores it. Also checks the page's requests. */
+export const RememberedSession = Schema.Struct({
+  kind: Schema.Literals(sessionKinds),
   path: Schema.String
 }) satisfies Schema.Codec<SessionChoice>;
 
 /** The settings file's contents. */
-const SettingsFile = Schema.fromJsonString(
-  Schema.Struct({ session: Schema.optional(RememberedSession) }),
-  { space: 2 }
-);
+const SettingsData = Schema.Struct({
+  /** The last session opened, which opens again on launch. */
+  session: Schema.optional(RememberedSession),
+  /** Recent sessions of every kind, newest first, up to `recentPerKind` of each. */
+  recent: Schema.optional(Schema.Array(RememberedSession)),
+  /** The folder each kind's file picker last chose from. */
+  folders: Schema.optional(
+    Schema.Struct({
+      mm3d: Schema.optional(Schema.String),
+      'recomp-solo': Schema.optional(Schema.String)
+    })
+  )
+});
+
+type SettingsData = typeof SettingsData.Type;
+
+const SettingsFile = Schema.fromJsonString(SettingsData, { space: 2 });
+
+/**
+ * Puts a session first in the recent list, dropping an older entry for the same file and the
+ * oldest of its kind past the limit.
+ *
+ * @param recent - The recent sessions, newest first.
+ * @param session - The session just opened.
+ * @returns The new list.
+ */
+const addRecent = (recent: ReadonlyArray<SessionChoice>, session: SessionChoice) => {
+  const counts = new Map<SessionKind, number>();
+
+  return [
+    session,
+    ...recent.filter((each) => each.kind !== session.kind || each.path !== session.path)
+  ].filter((each) => {
+    const count = (counts.get(each.kind) ?? 0) + 1;
+    counts.set(each.kind, count);
+    return count <= recentPerKind;
+  });
+};
+
+/**
+ * Splits the recent list by kind.
+ *
+ * @param recent - The recent sessions, newest first.
+ * @returns Each kind's, newest first.
+ */
+const groupRecent = (recent: ReadonlyArray<SessionChoice>): RecentSessions => ({
+  mm3d: recent.filter((each) => each.kind === 'mm3d'),
+  'recomp-solo': recent.filter((each) => each.kind === 'recomp-solo')
+});
 
 /** What the app remembers between launches. */
 export class Settings extends Context.Service<
@@ -26,44 +79,98 @@ export class Settings extends Context.Service<
     /** The last session, from an earlier launch, if there is one. */
     readonly session: Effect.Effect<SessionChoice | undefined>;
 
+    /** The recent sessions of each kind, then each change to them. */
+    readonly recent: Stream.Stream<RecentSessions>;
+
     /**
-     * Remembers a session to open again on the next launch.
+     * Remembers a session to open again on the next launch, and puts it first in its kind's
+     * recent sessions.
      *
      * @param session - The session.
      */
     readonly rememberSession: (session: SessionChoice) => Effect.Effect<void>;
+
+    /**
+     * Finds the folder a kind's file picker last chose from.
+     *
+     * @param kind - The kind of session.
+     * @returns The folder, or undefined if its picker hasn't been used.
+     */
+    readonly folder: (kind: SessionKind) => Effect.Effect<string | undefined>;
+
+    /**
+     * Remembers the folder a kind's file picker chose from, to start there next time.
+     *
+     * @param kind - The kind of session.
+     * @param folder - The folder.
+     */
+    readonly rememberFolder: (kind: SessionKind, folder: string) => Effect.Effect<void>;
   }
 >()('mm3d-randomizer-tracker/main/Settings') {
+  /**
+   * Settings stored in a folder.
+   *
+   * @param directory - The folder `settings.json` goes in.
+   */
+  static readonly layerAt = (directory: string) =>
+    Layer.effect(
+      Settings,
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const file = path.join(directory, settingsFileName);
+
+        const initial = yield* fs.readFileString(file).pipe(
+          Effect.flatMap(Schema.decodeEffect(SettingsFile)),
+          // No file yet is the normal first launch, and an unreadable one counts as no settings.
+          Effect.orElseSucceed((): SettingsData => ({}))
+        );
+        const settings = yield* SubscriptionRef.make(initial);
+
+        /**
+         * Changes the settings and saves them.
+         *
+         * @param change - Works out the new settings from the current ones.
+         */
+        const save = Effect.fn('Settings.save')(
+          function* (change: (current: SettingsData) => SettingsData) {
+            const next = yield* SubscriptionRef.updateAndGet(settings, change);
+            const contents = yield* Schema.encodeEffect(SettingsFile)(next);
+
+            yield* fs.makeDirectory(directory, { recursive: true });
+            yield* fs.writeFileString(file, contents);
+          },
+          // Not being able to save only costs choosing the session or folder again next launch.
+          Effect.catch((error) => Effect.logError('Could not save settings', error))
+        );
+
+        return Settings.of({
+          session: SubscriptionRef.get(settings).pipe(Effect.map((current) => current.session)),
+          recent: SubscriptionRef.changes(settings).pipe(
+            Stream.map((current) => groupRecent(current.recent ?? [])),
+            Stream.changesWith((a, b) =>
+              sessionKinds.every(
+                (kind) =>
+                  a[kind].length === b[kind].length &&
+                  a[kind].every((each, at) => each.path === b[kind][at]?.path)
+              )
+            )
+          ),
+          rememberSession: (session) =>
+            save((current) => ({
+              ...current,
+              session,
+              recent: addRecent(current.recent ?? [], session)
+            })),
+          folder: (kind) =>
+            SubscriptionRef.get(settings).pipe(Effect.map((current) => current.folders?.[kind])),
+          rememberFolder: (kind, folder) =>
+            save((current) => ({ ...current, folders: { ...current.folders, [kind]: folder } }))
+        });
+      })
+    ).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)));
+
   /** Settings live layer, stored in Electron's per-user app folder. */
-  static readonly layer = Layer.effect(
-    Settings,
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-
-      // `~/.config/mm3d-randomizer-tracker` on Linux, or under `$XDG_CONFIG_HOME` when that's set.
-      const directory = app.getPath('userData');
-      const file = path.join(directory, settingsFileName);
-
-      const session = fs.readFileString(file).pipe(
-        Effect.flatMap(Schema.decodeEffect(SettingsFile)),
-        Effect.map((settings) => settings.session),
-        // No file yet is the normal first launch, and an unreadable one counts as no settings.
-        Effect.orElseSucceed(() => undefined)
-      );
-
-      const rememberSession = Effect.fn('Settings.rememberSession')(
-        function* (session: SessionChoice) {
-          const contents = yield* Schema.encodeEffect(SettingsFile)({ session });
-
-          yield* fs.makeDirectory(directory, { recursive: true });
-          yield* fs.writeFileString(file, contents);
-        },
-        // Not being able to save only costs choosing the session again next launch.
-        Effect.catch((error) => Effect.logError('Could not save settings', error))
-      );
-
-      return Settings.of({ session, rememberSession });
-    })
-  ).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)));
+  // `~/.config/mm3d-randomizer-tracker` on Linux, or under `$XDG_CONFIG_HOME` when that's set.
+  static readonly layer = Layer.suspend(() => Settings.layerAt(app.getPath('userData')));
 }

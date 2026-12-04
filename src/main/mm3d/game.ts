@@ -58,6 +58,9 @@ export class Mm3dGame extends Context.Service<Mm3dGame, Game<Mm3dSeed>>()(
           return name && !startingHeartItems.has(name) ? [name] : [];
         }),
 
+      // The save reports the hearts the player starts with.
+      baseHearts: 0,
+
       collected: (seed, checked) => findCollected(seed, checked).collected,
 
       inLogic: (seed, checked) => {

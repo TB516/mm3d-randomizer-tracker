@@ -200,6 +200,43 @@ const finds: Partial<Record<ItemName, Find>> = {
  */
 export const hasFindRule = (name: ItemName) => finds[name] !== undefined;
 
+const emptyDungeon: DungeonItems = {
+  smallKeys: 0,
+  bossKey: false,
+  map: false,
+  compass: false,
+  strayFairies: 0
+};
+
+/** An inventory with nothing in it, for a source that can't read what's held. */
+export const emptyInventory: Inventory = {
+  items: [],
+  masks: [],
+  bottles: [],
+  tradeItems: [],
+  songs: [],
+  lullabyIntro: false,
+  bossRemains: [],
+  bombersNotebook: false,
+  sword: null,
+  shield: null,
+  quiver: 0,
+  bombBag: 0,
+  wallet: 0,
+  magic: 0,
+  doubleDefense: false,
+  maxHearts: 0,
+  heartPieces: 0,
+  swampTokens: 0,
+  oceanTokens: 0,
+  dungeons: {
+    Woodfall: emptyDungeon,
+    Snowhead: emptyDungeon,
+    GreatBay: emptyDungeon,
+    StoneTower: emptyDungeon
+  }
+};
+
 /** An item found, and where. */
 export type FoundItem = { readonly name: ItemName; readonly source: ItemSource };
 

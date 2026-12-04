@@ -36,6 +36,12 @@ export type Game<Seed> = {
   readonly startingItems: (seed: Seed) => ReadonlyArray<ItemName>;
 
   /**
+   * Whole hearts the player has before any heart item counts: 0 when the source reads the save's
+   * hearts, or the hearts a new file starts with when the starting items give the rest.
+   */
+  readonly baseHearts: number;
+
+  /**
    * Works out which checks are collected.
    *
    * @param seed - The seed.

@@ -1,43 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DungeonItems, Inventory } from '../shared/inventory';
-import { addFoundItems, type FoundItem } from './found-items';
-
-const emptyDungeon: DungeonItems = {
-  smallKeys: 0,
-  bossKey: false,
-  map: false,
-  compass: false,
-  strayFairies: 0
-};
-
-const emptyInventory: Inventory = {
-  items: [],
-  masks: [],
-  bottles: [],
-  tradeItems: [],
-  songs: [],
-  lullabyIntro: false,
-  bossRemains: [],
-  bombersNotebook: false,
-  sword: null,
-  shield: null,
-  quiver: 0,
-  bombBag: 0,
-  wallet: 0,
-  magic: 0,
-  doubleDefense: false,
-  maxHearts: 0,
-  heartPieces: 0,
-  swampTokens: 0,
-  oceanTokens: 0,
-  dungeons: {
-    Woodfall: emptyDungeon,
-    Snowhead: emptyDungeon,
-    GreatBay: emptyDungeon,
-    StoneTower: emptyDungeon
-  }
-};
+import type { Inventory } from '../shared/inventory';
+import { addFoundItems, emptyInventory, type FoundItem } from './found-items';
 
 const found = (...names: ReadonlyArray<FoundItem['name']>): ReadonlyArray<FoundItem> =>
   names.map((name, at) => ({ name, source: at }));
@@ -74,7 +38,7 @@ describe('addFoundItems', () => {
       oceanTokens: 1,
       dungeons: {
         ...emptyInventory.dungeons,
-        Woodfall: { ...emptyDungeon, smallKeys: 1, strayFairies: 4 }
+        Woodfall: { ...emptyInventory.dungeons.Woodfall, smallKeys: 1, strayFairies: 4 }
       }
     };
 
