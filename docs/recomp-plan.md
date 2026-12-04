@@ -214,6 +214,24 @@ location's logic region from step 5's generated data, then by name where the reg
 
 Check: the test passes, and the fixture's checks show in the right pins.
 
+Done (checks, tests, and the build pass, and all 420 locations sort into a zone; the pins wait
+for step 7, which shows recomp checks on the page). What shifted:
+
+- MM3D's prefixes are a table by zone ID in `mm3d/seed/place-in-zone.ts`, typed so every zone has
+  an entry. `recomp/zones.ts` exports `placeInZone(location)`, which returns only the zone; how
+  recomp check names drop their zone for display is left to step 7.
+- The region table covers all 46 regions, so a new one fails the type check. `Clock Town` and
+  `Menu` map to Other, so a new town check the prefixes miss shows up in the test instead of in
+  the wrong part of town.
+- Calls worth a look in play: the Clock Tower, `Link's Inventory (...)`, the postbox, and
+  `Before Clock Town Chest` in South Clock Town; Keaton, the Bombers' hide-and-seek, and Tingle's
+  maps in North Clock Town; the Trading Post, Bomb Shop, and Curiosity Shop in West Clock Town;
+  the Milk Bar, Bombers' Hideout, and Astral Observatory in East Clock Town; the Swamp Shooting
+  Gallery on the road to the swamp; the Deku Palace butler race in Deku Palace; and Snowhead's
+  Great Fairy in Snowhead (even though the apworld files it under `Snowhead Temple`). The other
+  Great Fairy rewards follow their region (Great Bay's in Zora Cape, Stone Tower's in Ikana
+  Canyon), and `Stone Tower (Inverted)` folds into Stone Tower.
+
 ## 7. Recomp solo sessions
 
 - **Game:** the recomp game service: the converted logic, the zones, and each item's game ID,

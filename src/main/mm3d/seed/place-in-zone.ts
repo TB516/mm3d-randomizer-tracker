@@ -19,9 +19,64 @@ export type SeedCheck = {
   readonly item: string;
 };
 
+/**
+ * The prefixes each zone's check names start with in the seed, which is how checks are sorted into
+ * zones. `other` takes any check that matches none.
+ */
+const zonePrefixes: Record<ZoneId, ReadonlyArray<string>> = {
+  // The Clock Tower's checks are in South Clock Town: the four starting items, and the Ocarina when
+  // the seed doesn't start with it.
+  southClockTown: [
+    'SCT ',
+    'Song of Time',
+    'Song of Healing',
+    'Deku Mask',
+    'Bombers Notebook',
+    'Ocarina of Time'
+  ],
+  northClockTown: ['NCT '],
+  eastClockTown: ['ECT ', "Bombers' Hideout"],
+  westClockTown: ['WCT '],
+  laundryPool: ['LP '],
+  stockPotInn: ['SPI '],
+  terminaField: ['TF '],
+  milkRoad: ['MR '],
+  romaniRanch: ['RR '],
+  // One check name in the seed capitalizes "To".
+  roadToSouthernSwamp: ['Road to Southern Swamp', 'Road To Southern Swamp'],
+  southernSwamp: ['SS '],
+  swampSpiderHouse: ['SSH '],
+  dekuPalace: ['DP '],
+  woodfall: ['WF '],
+  woodfallTemple: ['Woodfall Temple'],
+  mountainVillage: ['MV '],
+  twinIslands: ['TI '],
+  goronVillage: ['GV '],
+  roadToSnowhead: ['Road to Snowhead'],
+  snowhead: ['SH '],
+  snowheadTemple: ['Snowhead Temple'],
+  greatBayCoast: ['GBC '],
+  oceanSpiderHouse: ['OSH '],
+  pinnacleRock: ['PR '],
+  piratesFortress: ["Pirate's Fortress"],
+  zoraCape: ['ZC '],
+  zoraHall: ['ZH '],
+  greatBayTemple: ['Great Bay Temple'],
+  roadToIkana: ['Road to Ikana'],
+  ikanaGraveyard: ['IG '],
+  ikanaCanyon: ['IC '],
+  beneathTheWell: ['Beneath the Well'],
+  ikanaCastle: ['Ikana Castle'],
+  secretShrine: ['Secret Shrine'],
+  stoneTower: ['IST '],
+  stoneTowerTemple: ['Stone Tower Temple'],
+  moon: ['The Moon', 'Oath to Order'],
+  other: []
+};
+
 /** Every zone prefix, longest first, so `Woodfall Temple` wins over a shorter prefix. */
 const prefixes = zones
-  .flatMap((zone) => zone.prefixes.map((prefix) => ({ prefix, zone: zone.id })))
+  .flatMap((zone) => zonePrefixes[zone.id].map((prefix) => ({ prefix, zone: zone.id })))
   .toSorted((a, b) => b.prefix.length - a.prefix.length);
 
 /**
