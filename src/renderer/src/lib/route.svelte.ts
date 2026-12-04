@@ -49,7 +49,7 @@ export class Route {
   /**
    * Switches to a seed's route.
    *
-   * @param seedPath - The loaded seed's path, or null for no seed.
+   * @param seedPath - The open session's seed path, or null with no session.
    */
   open(seedPath: string | null) {
     this.#key = seedPath && `route:${seedPath}`;

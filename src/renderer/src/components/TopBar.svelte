@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { TrackerState } from '../../../shared/tracker-state';
 
-  let { state }: { state: TrackerState | undefined } = $props();
+  let { state }: { state: TrackerState | null | undefined } = $props();
 
   // The folder and file name are enough to tell seeds apart. The full path shows on hover.
-  const seedPath = $derived(state && state.seed.status !== 'none' ? state.seed.path : null);
+  const seedPath = $derived(state?.session.path ?? null);
   const seedLabel = $derived(seedPath?.split(/[\\/]/).slice(-2).join('/') ?? 'Choose a seed');
 </script>
 

@@ -1,7 +1,7 @@
-import { Effect, FileSystem, Option, Schema, Stream } from 'effect';
+import { Effect, Option, Schema, Stream } from 'effect';
 import { Zip } from 'effect/encoding';
 
-import { SeedFileUnreadable } from '../seed/load-seed';
+import { readSeedFile } from '../../seed-file';
 
 /** The zip has no Archipelago multidata, so it isn't a solo seed. */
 export class SoloMultidataNotFound extends Schema.TaggedError<SoloMultidataNotFound>()(
@@ -92,10 +92,7 @@ const namesById = (nameToId: Readonly<Record<string, number>>) =>
  * @returns Every location in the seed with its item, and the starting items, by name.
  */
 export const loadSoloSeed = Effect.fn('loadSoloSeed')(function* (path: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const zip = yield* fs
-    .readFile(path)
-    .pipe(Effect.mapError((cause) => new SeedFileUnreadable({ path, cause })));
+  const zip = yield* readSeedFile(path);
 
   const multidata = yield* readMultidataText(zip).pipe(
     Effect.flatMap(Schema.decodeEffect(Multidata)),

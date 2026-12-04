@@ -11,7 +11,8 @@
   import { FoundItems, setFoundItems } from './lib/found-items';
   import { Route, setRoute } from './lib/route.svelte';
 
-  let tracker = $state<TrackerState>();
+  /** The open session's state, or null with none open. Undefined until the first state arrives. */
+  let tracker = $state<TrackerState | null>();
   /** The zone whose checks show beside the map. With none, the route shows instead. */
   let selected = $state<ZoneId | null>(null);
   /** A check lit up in the selected zone, after clicking an inventory tile found there. */
@@ -39,7 +40,7 @@
   $effect(() => {
     if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
   });
-  const seedPath = $derived(tracker?.seed.status === 'loaded' ? tracker.seed.path : null);
+  const seedPath = $derived(tracker?.session.path ?? null);
   $effect(() => route.open(seedPath));
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
@@ -59,7 +60,7 @@
       <!-- The status floats over the map instead of pushing it down. -->
       <MapView {groups} inventory={tracker?.inventory ?? null} bind:selected>
         {#snippet notice()}
-          {#if tracker}<StatusBanner state={tracker} />{/if}
+          {#if tracker !== undefined}<StatusBanner state={tracker} />{/if}
         {/snippet}
       </MapView>
       <div class="panel">

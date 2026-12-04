@@ -1,34 +1,40 @@
 <script lang="ts">
   import type { TrackerState } from '../../../shared/tracker-state';
 
-  let { state }: { state: TrackerState } = $props();
+  /** The open session's state, or null with none open. */
+  let { state }: { state: TrackerState | null } = $props();
+
+  const status = $derived(state?.status);
 </script>
 
-<!-- One line about whatever is stopping tracking, with the fix when there is one. Seed problems
-     come first, since tracking a game is no use without a seed. -->
-{#if state.seed.status === 'none'}
+<!-- One line about whatever is stopping tracking, with the fix when there is one. -->
+{#if !status}
   <div class="banner">
     <p>Choose your seed's <code>code.ips</code> to start tracking.</p>
     <button onclick={() => window.api.chooseSeed()}>Choose seed</button>
   </div>
-{:else if state.seed.status === 'loading'}
+{:else if status.status === 'loading'}
   <div class="banner"><p>Loading the seed…</p></div>
-{:else if state.seed.status === 'error'}
+{:else if status.status === 'error'}
   <div class="banner problem">
-    <p><b>Couldn't load the seed.</b> {state.seed.message}</p>
+    <p><b>Couldn't load the seed.</b> {status.message}</p>
     <button onclick={() => window.api.chooseSeed()}>Choose seed</button>
   </div>
-{:else if state.game.status === 'waitingForAzahar'}
+{:else if status.status === 'waitingForAzahar'}
   <div class="banner">
     <p><b>Waiting for Azahar.</b> Start Azahar and turn on its RPC server in the settings.</p>
   </div>
-{:else if state.game.status === 'waitingForGame'}
+{:else if status.status === 'waitingForGame'}
   <div class="banner"><p><b>Waiting for the game.</b> Start Majora's Mask 3D in Azahar.</p></div>
-{:else if state.game.status === 'waitingForFile'}
+{:else if status.status === 'waitingForFile'}
   <div class="banner"><p><b>Waiting for a save.</b> Load a save file in the game.</p></div>
-{:else if state.game.status === 'failed'}
+{:else if status.status === 'waitingForSession'}
+  <div class="banner">
+    <p><b>Waiting for the session.</b> Load this seed's session in the game.</p>
+  </div>
+{:else if status.status === 'failed'}
   <div class="banner problem">
-    <p><b>Tracking stopped:</b> {state.game.message}</p>
+    <p><b>Tracking stopped:</b> {status.message}</p>
     <button onclick={() => window.api.restartTracking()}>Restart tracking</button>
   </div>
 {/if}

@@ -1,4 +1,4 @@
-import type { DungeonItems, Inventory } from '../../shared/inventory';
+import type { DungeonItems, Inventory } from '../../../shared/inventory';
 import {
   bossRemains,
   inventoryItems,
@@ -9,7 +9,7 @@ import {
   type Temple,
   temples,
   tradeItems
-} from '../../shared/items';
+} from '../../../shared/items';
 
 /**
  * The game's `SaveData` in memory (`CommonData.save`), laid out as in mm3dr's

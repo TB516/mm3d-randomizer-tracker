@@ -1,16 +1,12 @@
 import { electronApp, optimizer } from '@electron-toolkit/utils';
-import { Layer, ManagedRuntime } from 'effect';
+import { ManagedRuntime } from 'effect';
 import { app, BrowserWindow } from 'electron';
 
-import { GameConnection } from './game/connection';
 import { setupIpc } from './ipc';
-import { CurrentSeed } from './seed/current-seed';
-import { Tracker } from './tracker';
+import { Session } from './session';
 import { createWindow } from './window';
 
-const runtime = ManagedRuntime.make(
-  Layer.mergeAll(Tracker.layer, CurrentSeed.layer, GameConnection.layer)
-);
+const runtime = ManagedRuntime.make(Session.layer);
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('io.github.tb516.mm3d_randomizer_tracker');
@@ -33,5 +29,5 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// Stops tracking and closes the RPC socket.
+// Closes the open session, which stops tracking and closes the RPC socket.
 app.on('will-quit', () => void runtime.dispose());

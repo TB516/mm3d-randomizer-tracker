@@ -11,7 +11,7 @@ import { findLocationsInLogic } from './engine';
  * Test seeds, one folder each: the seed's `code.ips` and the spoiler log the generator wrote with
  * it, from runs that are finished so spoilers don't matter.
  */
-const seedsFolder = new URL('../../../fixtures/seeds/', import.meta.url);
+const seedsFolder = new URL('../../../../fixtures/seeds/', import.meta.url);
 const seeds = readdirSync(seedsFolder);
 
 const xmlEntities: Record<string, string> = { amp: '&', apos: "'", quot: '"', lt: '<', gt: '>' };

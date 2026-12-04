@@ -72,27 +72,37 @@ export type CheckNeeds =
 /** The needs of checks out of logic, by their `id`. */
 export type ChecksNeeds = Readonly<Record<number, CheckNeeds>>;
 
-/** The seed the tracker follows. */
-export type SeedState =
-  | { readonly status: 'none' }
-  | { readonly status: 'loading'; readonly path: string }
-  | { readonly status: 'error'; readonly path: string; readonly message: string }
-  | { readonly status: 'loaded'; readonly path: string };
+/** A session the tracker can open: which kind it is, and its seed file. */
+export type SessionChoice = { readonly kind: 'mm3d'; readonly path: string };
 
-/** How far the tracker got in reaching the game. */
-export type GameState =
+/**
+ * How far a session's source got in reading the seed and the player's progress. Every source uses
+ * these, each only the states that apply to it, and the page words each one.
+ */
+export type SourceStatus =
+  | { readonly status: 'loading' }
+  /** The seed didn't load. */
+  | { readonly status: 'error'; readonly message: string }
+  /** MM3D: Azahar isn't running, or its RPC server is off. */
   | { readonly status: 'waitingForAzahar' }
+  /** MM3D: Azahar is running, but not the game. */
   | { readonly status: 'waitingForGame' }
+  /** MM3D: the game is running, but no save file is loaded. */
   | { readonly status: 'waitingForFile' }
+  /** Recomp: the session hasn't been loaded in game yet, so its save is still empty. */
+  | { readonly status: 'waitingForSession' }
   | { readonly status: 'tracking' }
   /** Tracking stopped on an unexpected error and stays stopped until it's restarted. */
   | { readonly status: 'failed'; readonly message: string };
 
-/** Everything the page shows. The main process sends a new one whenever something changes. */
+/**
+ * Everything the page shows about the open session. The main process sends a new one whenever
+ * something changes, and null while no session is open.
+ */
 export type TrackerState = {
-  readonly seed: SeedState;
-  readonly game: GameState;
-  /** The seed's checks. Empty without a loaded seed, and all uncollected until tracking. */
+  readonly session: SessionChoice;
+  readonly status: SourceStatus;
+  /** The seed's checks. Empty until the seed loads, and all uncollected until tracking. */
   readonly checks: ReadonlyArray<CheckState>;
   /**
    * Everything found at collected checks or as a starting item, plus everything held now, so found

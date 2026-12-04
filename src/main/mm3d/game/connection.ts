@@ -1,14 +1,14 @@
 import { Context, Effect, FiberHandle, Layer, Schedule, Stream, SubscriptionRef } from 'effect';
 
-import type { Inventory } from '../../shared/inventory';
-import type { GameState } from '../../shared/tracker-state';
+import type { Inventory } from '../../../shared/inventory';
+import type { SourceStatus } from '../../../shared/tracker-state';
+import { describeDefect } from '../../describe-defect';
 import {
   AzaharRpc,
   type AzaharNotResponding,
   type AzaharSocketClosed,
   type MemoryReadFailed
 } from '../azahar/rpc';
-import { describeDefect } from '../describe-defect';
 import { type ExtSaveDataNotFound, findExtSaveData, readRandomizerData } from './ext-save-data';
 import { decodeInventory, saveDataAddress, saveDataSize } from './save-data';
 import { type GameNotRunning, selectGame } from './select-game';
@@ -32,9 +32,12 @@ export type GameSnapshot = {
   readonly inventory: Inventory;
 };
 
-/** The game's state as the page sees it, with the latest read attached while tracking. */
+/** How far reaching the game got, with the latest read attached while tracking. */
 export type GameStatus =
-  | Exclude<GameState, { status: 'tracking' }>
+  | Extract<
+      SourceStatus,
+      { status: 'waitingForAzahar' | 'waitingForGame' | 'waitingForFile' | 'failed' }
+    >
   | { readonly status: 'tracking'; readonly snapshot: GameSnapshot };
 
 /**
@@ -68,8 +71,8 @@ export class GameConnection extends Context.Service<
     /** Drops the connection to the game and starts reaching it again from scratch. */
     readonly restart: Effect.Effect<void>;
   }
->()('mm3d-randomizer-tracker/main/GameConnection') {
-  /** Game connection live layer. Starts reaching the game in the background. */
+>()('mm3d-randomizer-tracker/main/mm3d/game/GameConnection') {
+  /** Game connection live layer. Reaches the game in the background until its scope closes. */
   static readonly layer = Layer.effect(
     GameConnection,
     Effect.gen(function* () {

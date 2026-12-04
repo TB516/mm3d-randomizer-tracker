@@ -1,4 +1,4 @@
-import { type ZoneId, zones } from '../../shared/zones';
+import { type ZoneId, zones } from '../../../shared/zones';
 import type { SeedLocation } from './spoiler-data';
 
 /** A check in the seed, sorted into its zone. */

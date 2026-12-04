@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { itemIcon } from '../../renderer/src/lib/inventory-tiles';
-import type { ItemName } from '../../shared/items';
-import { hasFindRule } from '../found-items';
+import { itemIcon } from '../../../renderer/src/lib/inventory-tiles';
+import type { ItemName } from '../../../shared/items';
+import { hasFindRule } from '../../found-items';
 import { itemKeys } from './generated/items';
 import { itemNameOf } from './item-names';
 

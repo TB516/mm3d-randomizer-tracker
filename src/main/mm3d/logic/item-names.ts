@@ -1,5 +1,5 @@
-import { getItemNames } from '../../shared/generated/get-items';
-import type { ItemName } from '../../shared/items';
+import { getItemNames } from '../../../shared/generated/get-items';
+import type { ItemName } from '../../../shared/items';
 import { type ItemKey, items } from './generated/items';
 
 /**

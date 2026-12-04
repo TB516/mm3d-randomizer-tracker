@@ -1,17 +1,19 @@
-import { Effect, FileSystem, Schema } from 'effect';
+import { Effect } from 'effect';
 
-import { createLogicSeed } from '../logic/engine';
+import { readSeedFile } from '../../seed-file';
+import { createLogicSeed, type LogicSeed } from '../logic/engine';
 import { applyIpsPatch } from './ips';
 import { readItemOverrides } from './item-overrides';
-import { placeChecks } from './place-in-zone';
+import { placeChecks, type SeedCheck } from './place-in-zone';
 import { readSeedSettings } from './seed-settings';
 import { readLocations } from './spoiler-data';
 
-/** The seed file couldn't be read, for example because it doesn't exist. */
-export class SeedFileUnreadable extends Schema.TaggedError<SeedFileUnreadable>()(
-  'SeedFileUnreadable',
-  { path: Schema.String, cause: Schema.Defect() }
-) {}
+/** What the tracker needs from an MM3D seed. Holds every item's location, so stays in main. */
+export type Mm3dSeed = {
+  /** The seed's checks in location-table order, each sorted into its zone. */
+  readonly checks: ReadonlyArray<SeedCheck>;
+  readonly logic: LogicSeed;
+};
 
 /**
  * Loads a seed's checks and what logic needs from its `code.ips` patch.
@@ -22,10 +24,7 @@ export class SeedFileUnreadable extends Schema.TaggedError<SeedFileUnreadable>()
  * vanilla modes only skip the rules when placing items, so the rules still say what's reachable.
  */
 export const loadSeed = Effect.fn('loadSeed')(function* (path: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const patch = yield* fs
-    .readFile(path)
-    .pipe(Effect.mapError((cause) => new SeedFileUnreadable({ path, cause })));
+  const patch = yield* readSeedFile(path);
 
   const image = yield* applyIpsPatch(patch);
   const locations = yield* readLocations(image);
@@ -38,5 +37,5 @@ export const loadSeed = Effect.fn('loadSeed')(function* (path: string) {
     settings.startingItems
   );
 
-  return { checks: placeChecks(locations), logic };
+  return { checks: placeChecks(locations), logic } satisfies Mm3dSeed;
 });

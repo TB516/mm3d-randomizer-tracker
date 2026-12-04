@@ -6,22 +6,23 @@ import type { ChecksNeeds, TrackerState } from '../shared/tracker-state';
 /** The renderer's whole view of the main process. It never sees Electron or Effect directly. */
 const api = {
   /**
-   * Watches the tracker over a private channel.
+   * Watches the open session over a private channel.
    *
-   * @param onState - Called with the current state, then with each change to it.
+   * @param onState - Called with the current state, then with each change to it. Null while no
+   *   session is open.
    * @returns A function that stops watching.
    */
-  watchTracker: (onState: (state: TrackerState) => void): (() => void) => {
+  watchTracker: (onState: (state: TrackerState | null) => void): (() => void) => {
     const { port1, port2 } = new MessageChannel();
-    port1.onmessage = (message: MessageEvent<TrackerState>) => onState(message.data);
+    port1.onmessage = (message: MessageEvent<TrackerState | null>) => onState(message.data);
     ipcRenderer.postMessage(channels.watchTracker, null, [port2]);
 
     return () => port1.close();
   },
 
   /**
-   * Opens the file picker and switches the tracker to the chosen seed. Does nothing if the picker
-   * is cancelled.
+   * Opens the file picker and opens a session for the chosen seed. Does nothing if the picker is
+   * cancelled.
    */
   chooseSeed: (): Promise<void> => ipcRenderer.invoke(channels.chooseSeed),
 

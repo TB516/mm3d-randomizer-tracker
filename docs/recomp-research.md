@@ -121,7 +121,7 @@ game's saves (`multi_<slot>_<seed>.bin` for multiworld sessions).
   both randomizers reuse IDs the table leaves empty or gives something else:
   - The apworld: Swamp Skulltula Token `0x75`, Ocean Skulltula Token `0x72`, and Progressive
     Bombchu Bag `0x54`, all empty in the table.
-  - MM3D's generator (`items` in `src/main/logic/generated/items.ts` carries each item's ID): the
+  - MM3D's generator (`items` in `src/main/mm3d/logic/generated/items.ts` carries each item's ID): the
     swamp and ocean tokens (`0x44`, `0x6D`), the progressive items (`0x45` to `0x4A`), most songs
     and Lullaby Intro (`0x74`), the temples' keys, maps, and compasses (`0x76`, `0x77`, `0x90`,
     `0xA2` to `0xB1`), Ice Trap (`0x12`), Spin Attack (`0x2C`), Mystery Milk (`0x70`), Double
@@ -129,7 +129,7 @@ game's saves (`multi_<slot>_<seed>.bin` for multiworld sessions).
     fairies and magic upgrades have ID 0.
   - Both use `0x59` for a bottle of red potion, which the table gives as `ITEM_LONGSHOT`, the
     game's own quirk.
-  - So each game lists its exceptions (`src/main/logic/item-names.ts` for MM3D). Every one of the
+  - So each game lists its exceptions (`src/main/mm3d/logic/item-names.ts` for MM3D). Every one of the
     apworld's 110 items with a code resolves to a name the rules or the tiles cover, mapping the
     prefixed codes as above and the progressive items and tokens by name (checked once against
     v0.9.5a's `Items.py`).

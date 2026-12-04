@@ -1,6 +1,6 @@
 import { Effect, Schema } from 'effect';
 
-import { inventoryItems, tradeItems } from '../../shared/items';
+import { inventoryItems, tradeItems } from '../../../shared/items';
 import { AzaharRpc } from '../azahar/rpc';
 
 /** No randomizer data in memory yet, usually because no save file is loaded. */

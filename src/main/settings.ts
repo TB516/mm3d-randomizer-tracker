@@ -3,11 +3,19 @@ import * as NodePath from '@effect/platform-node/NodePath';
 import { Context, Effect, FileSystem, Layer, Path, Schema } from 'effect';
 import { app } from 'electron';
 
+import type { SessionChoice } from '../shared/tracker-state';
+
 const settingsFileName = 'settings.json';
+
+/** A session to open again, as the settings file stores it. */
+const RememberedSession = Schema.Struct({
+  kind: Schema.Literal('mm3d'),
+  path: Schema.String
+}) satisfies Schema.Codec<SessionChoice>;
 
 /** The settings file's contents. */
 const SettingsFile = Schema.fromJsonString(
-  Schema.Struct({ seedPath: Schema.optional(Schema.String) }),
+  Schema.Struct({ session: Schema.optional(RememberedSession) }),
   { space: 2 }
 );
 
@@ -15,15 +23,15 @@ const SettingsFile = Schema.fromJsonString(
 export class Settings extends Context.Service<
   Settings,
   {
-    /** The seed remembered from an earlier launch, if there is one. */
-    readonly seedPath: Effect.Effect<string | undefined>;
+    /** The last session, from an earlier launch, if there is one. */
+    readonly session: Effect.Effect<SessionChoice | undefined>;
 
     /**
-     * Remembers a seed for the next launch.
+     * Remembers a session to open again on the next launch.
      *
-     * @param path - Path to the seed's `code.ips`.
+     * @param session - The session.
      */
-    readonly rememberSeedPath: (path: string) => Effect.Effect<void>;
+    readonly rememberSession: (session: SessionChoice) => Effect.Effect<void>;
   }
 >()('mm3d-randomizer-tracker/main/Settings') {
   /** Settings live layer, stored in Electron's per-user app folder. */
@@ -37,25 +45,25 @@ export class Settings extends Context.Service<
       const directory = app.getPath('userData');
       const file = path.join(directory, settingsFileName);
 
-      const seedPath = fs.readFileString(file).pipe(
+      const session = fs.readFileString(file).pipe(
         Effect.flatMap(Schema.decodeEffect(SettingsFile)),
-        Effect.map((settings) => settings.seedPath),
+        Effect.map((settings) => settings.session),
         // No file yet is the normal first launch, and an unreadable one counts as no settings.
         Effect.orElseSucceed(() => undefined)
       );
 
-      const rememberSeedPath = Effect.fn('Settings.rememberSeedPath')(
-        function* (seedPath: string) {
-          const contents = yield* Schema.encodeEffect(SettingsFile)({ seedPath });
+      const rememberSession = Effect.fn('Settings.rememberSession')(
+        function* (session: SessionChoice) {
+          const contents = yield* Schema.encodeEffect(SettingsFile)({ session });
 
           yield* fs.makeDirectory(directory, { recursive: true });
           yield* fs.writeFileString(file, contents);
         },
-        // Not being able to save only costs choosing the seed again next launch.
+        // Not being able to save only costs choosing the session again next launch.
         Effect.catch((error) => Effect.logError('Could not save settings', error))
       );
 
-      return Settings.of({ seedPath, rememberSeedPath });
+      return Settings.of({ session, rememberSession });
     })
   ).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)));
 }

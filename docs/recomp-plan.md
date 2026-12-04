@@ -35,8 +35,8 @@ Folders:
 
 ```
 src/main/
-  tracker, session, ipc, settings, check-needs, inventory building
-  mm3d/      azahar/  game/  seed/  logic/    (today's code, moved)
+  tracker, session, source, game, ipc, settings, seed-file, inventory building (found-items)
+  mm3d/      source, game, session; azahar/  game/  seed/  logic/
   recomp/    logic/, items, zones             (shared by both recomp sources)
     solo/
     multiworld/
@@ -52,7 +52,7 @@ They hold the whole spoiler, so only finished runs go in, as with MM3D.
 
 ## 2. Reading a solo seed and its progress
 
-New area `src/main/recomp/` (moving to `recomp/solo/` in step 4).
+New area `src/main/recomp/`, in `recomp/solo/` since step 4.
 
 - **Seed** (`solo-seed.ts`): read the zip, skip the multidata's marker byte, and decode the JSON:
   every location with its item, and the starting items, by name from the data package. Effect's
@@ -117,6 +117,22 @@ Move MM3D onto the architecture with its one session, before recomp is added.
   internals. The recomp solo reader's use of MM3D's `SeedFileUnreadable` moves this way.
 
 Check: MM3D tracks as before, including closing and reopening Azahar and switching seeds.
+
+Done (checks, tests, and the build pass, and an MM3D session loads a fixture seed and closes
+cleanly; the live play check with Azahar is still open). What shifted:
+
+- `Source<Seed>` and `Game<Seed>` (`source.ts`, `game.ts`) are interfaces typed by the seed each
+  game reads, and each implementation is its own service (`Mm3dSource`, `Mm3dGame`), since one
+  shared service couldn't carry a seed type per game. `makeTracker(session, source, game)` builds
+  the tracker from any matching pair, and each session layer (`mm3d/session.ts`) calls it.
+- Progress has one shape for every source: the checked locations by the seed's own IDs (table
+  indexes for MM3D, Archipelago IDs for recomp), and the live inventory, null without one. The
+  game turns checked locations into collected checks.
+- `check-needs.ts` stays in `mm3d/logic/`, since recomp gets its own search in step 5. MM3D's zone
+  sorting stays in its seed loading until step 6.
+- `seed-file.ts` holds `SeedFileUnreadable` and the read both games' seed loaders share.
+- Settings store `session` (kind and path) in place of `seedPath`, with no migration: the first
+  launch after updating asks for the seed again.
 
 ## 5. Logic converter
 

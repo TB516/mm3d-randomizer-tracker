@@ -2,9 +2,7 @@ import { Effect, Fiber, type ManagedRuntime, Stream } from 'effect';
 import { BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron';
 
 import { channels } from '../shared/ipc';
-import { GameConnection } from './game/connection';
-import { CurrentSeed } from './seed/current-seed';
-import { Tracker } from './tracker';
+import { Session } from './session';
 
 const seedDialogOptions: OpenDialogOptions = {
   title: 'Choose a seed',
@@ -13,7 +11,7 @@ const seedDialogOptions: OpenDialogOptions = {
 };
 
 /**
- * Asks the player for a seed file and switches the tracker to it. Does nothing if they cancel.
+ * Asks the player for a seed file and opens a session for it. Does nothing if they cancel.
  *
  * @param window - The window the file picker belongs to, so it stays in front of it.
  */
@@ -28,8 +26,8 @@ const chooseSeed = Effect.fn('chooseSeed')(function* (window: BrowserWindow | nu
   const [path] = result.filePaths;
   if (!path) return;
 
-  const seed = yield* CurrentSeed;
-  yield* seed.load(path);
+  const session = yield* Session;
+  yield* session.open({ kind: 'mm3d', path });
 });
 
 /**
@@ -37,18 +35,16 @@ const chooseSeed = Effect.fn('chooseSeed')(function* (window: BrowserWindow | nu
  *
  * @param runtime - The app's Effect runtime, which owns the services the handlers use.
  */
-export const setupIpc = (
-  runtime: ManagedRuntime.ManagedRuntime<Tracker | CurrentSeed | GameConnection, never>
-) => {
-  // Sends the tracker's state over the port the page sent, starting with the current state. The
+export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<Session, never>) => {
+  // Sends the session's state over the port the page sent, starting with the current state. The
   // port closes when the page reloads or closes, and that stops sending.
   ipcMain.on(channels.watchTracker, (event) => {
     const [port] = event.ports;
     if (!port) return;
 
     const send = Effect.gen(function* () {
-      const tracker = yield* Tracker;
-      yield* Stream.runForEach(tracker.changes, (state) =>
+      const session = yield* Session;
+      yield* Stream.runForEach(session.changes, (state) =>
         Effect.sync(() => port.postMessage(state))
       );
     });
@@ -64,13 +60,13 @@ export const setupIpc = (
   );
 
   ipcMain.handle(channels.restartTracking, () =>
-    runtime.runPromise(GameConnection.use((game) => game.restart))
+    runtime.runPromise(Session.use((session) => session.restart))
   );
 
   // A question about the current state, not a command, so it answers directly.
   ipcMain.handle(channels.findChecksNeeds, (_event, ids: unknown) =>
     Array.isArray(ids) && ids.every((id) => typeof id === 'number')
-      ? runtime.runPromise(Tracker.use((tracker) => tracker.findNeeds(ids)))
+      ? runtime.runPromise(Session.use((session) => session.findNeeds(ids)))
       : {}
   );
 };

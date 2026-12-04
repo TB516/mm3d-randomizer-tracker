@@ -1,4 +1,4 @@
-import type { CheckNeeds, NeededItem } from '../../shared/tracker-state';
+import type { CheckNeeds, NeededItem } from '../../../shared/tracker-state';
 import { findLocationsInLogic, type LogicSeed } from './engine';
 import { type ItemKey, itemKeys, items } from './generated/items';
 import { itemNameOf } from './item-names';
