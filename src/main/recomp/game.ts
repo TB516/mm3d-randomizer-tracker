@@ -39,7 +39,7 @@ const extraPoolCounts: Partial<Record<ApItemName, number>> = {
 };
 
 /** Fixed total count of every item in a 0.9.5a seed, used by multiworld `findNeeds`. */
-export const multiworldPoolTotals: ReadonlyMap<string, number> = new Map(
+const multiworldPoolTotals: ReadonlyMap<string, number> = new Map(
   apItems
     .filter(({ count }) => count > 0)
     .map(({ name, count }) => [name, count + (extraPoolCounts[name] ?? 0)])

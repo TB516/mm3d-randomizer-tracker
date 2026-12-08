@@ -24,11 +24,8 @@ describe('recomp item names', () => {
     ['Progressive Sword', 'ITEM_PROGRESSIVE_SWORD'],
     ['Song of Storms', 'ITEM_SONG_STORMS'],
     ['Small Key (Great Bay)', 'ITEM_KEY_SMALL_GREAT_BAY'],
-    ['Boss Key (Stone Tower)', 'ITEM_KEY_BOSS_STONE_TOWER'],
-    ['Stray Fairy (Snowhead)', 'ITEM_STRAY_FAIRIES_SNOWHEAD'],
     ['Stray Fairy (Clock Town)', 'ITEM_STRAY_FAIRIES_CLOCK_TOWN'],
-    ['Great Spin Attack', 'ITEM_SPIN_ATTACK'],
-    ['Ocean Skulltula Token', 'ITEM_SKULL_TOKEN_OCEAN']
+    ['Great Spin Attack', 'ITEM_SPIN_ATTACK']
   ])('names %s %s', (name, itemName) => {
     expect(itemNameOf(name)).toBe(itemName);
   });

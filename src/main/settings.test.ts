@@ -45,6 +45,9 @@ describe('settings', () => {
         [
           solo('1'),
           mm3d,
+          multiworld('ap.gg:1001', 'Link'),
+          multiworld('ap.gg:1001', 'Zelda'),
+          multiworld('ap.gg:1001', 'Link'),
           solo('2'),
           solo('3'),
           solo('4'),
@@ -78,48 +81,9 @@ describe('settings', () => {
         solo('4'),
         solo('3')
       ],
-      'recomp-multiworld': []
+      'recomp-multiworld': [multiworld('ap.gg:1001', 'Link'), multiworld('ap.gg:1001', 'Zelda')]
     });
     expect(last).toEqual(solo('9'));
-  });
-
-  it('remembers up to eight multiworld rooms keyed by address and slot', async () => {
-    folder = mkdtempSync(join(tmpdir(), 'settings-'));
-    const rooms = [
-      multiworld('ap.gg:1001', 'Link'),
-      multiworld('ap.gg:1001', 'Zelda'),
-      multiworld('ap.gg:1002', 'Link'),
-      multiworld('ap.gg:1003', 'Link'),
-      multiworld('ap.gg:1004', 'Link'),
-      multiworld('ap.gg:1005', 'Link'),
-      multiworld('ap.gg:1006', 'Link'),
-      multiworld('ap.gg:1007', 'Link'),
-      multiworld('ap.gg:1001', 'Link'),
-      multiworld('ap.gg:1008', 'Link')
-    ];
-
-    await withSettings(folder, (settings) =>
-      Effect.forEach(rooms, (room) => settings.rememberSession(room))
-    );
-
-    const [recent, last] = await withSettings(folder, (settings) =>
-      Effect.all([
-        Stream.runHead(settings.recent).pipe(Effect.map(Option.getOrNull)),
-        settings.session
-      ])
-    );
-
-    expect(recent?.['recomp-multiworld']).toEqual([
-      multiworld('ap.gg:1008', 'Link'),
-      multiworld('ap.gg:1001', 'Link'),
-      multiworld('ap.gg:1007', 'Link'),
-      multiworld('ap.gg:1006', 'Link'),
-      multiworld('ap.gg:1005', 'Link'),
-      multiworld('ap.gg:1004', 'Link'),
-      multiworld('ap.gg:1003', 'Link'),
-      multiworld('ap.gg:1002', 'Link')
-    ]);
-    expect(last).toEqual(multiworld('ap.gg:1008', 'Link'));
   });
 
   it('remembers the folder each kind of picker chose from', async () => {

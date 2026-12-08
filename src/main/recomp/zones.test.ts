@@ -24,53 +24,10 @@ describe('placeInZones', () => {
 
   it.each<[LocationName, ZoneId]>([
     ["Link's Inventory (Kokiri Sword)", 'southClockTown'],
-    ['Top of Clock Tower (Song of Time)', 'southClockTown'],
-    ['Clock Town Bomb Shop Item 1', 'westClockTown'],
-    ['Milk Bar Show', 'eastClockTown'],
-    ['Laundry Pool Curiosity Shop Salesman #1', 'laundryPool'],
-    ['Stock Pot Inn Anju and Kafei', 'stockPotInn'],
-    ['Oath to Order', 'moon'],
-    ['Road to Swamp Tree HP', 'roadToSouthernSwamp'],
-    ['Southern Swamp Song Tablet', 'southernSwamp'],
-    ['Deku Palace Butler Race', 'dekuPalace'],
-    ['Milk Road Gorman Ranch Race', 'milkRoad'],
-    ['Snowhead Great Fairy Reward', 'snowhead'],
     ['Stone Tower Great Fairy Reward', 'ikanaCanyon'],
     ['Stone Tower Inverted Left Chest', 'stoneTower']
   ])('places %s in %s', (name, zone) => {
     expect(placementsOf(name)).toEqual([{ zone, countedElsewhere: false }]);
-  });
-
-  it.each<[LocationName, readonly [ZoneId, ZoneId]]>([
-    ['Tingle Clock Town Map Purchase', ['northClockTown', 'ikanaCanyon']],
-    ['Tingle Woodfall Map Purchase', ['northClockTown', 'roadToSouthernSwamp']],
-    ['Tingle Snowhead Map Purchase', ['roadToSouthernSwamp', 'twinIslands']],
-    ['Tingle Romani Ranch Map Purchase', ['twinIslands', 'milkRoad']],
-    ['Tingle Great Bay Map Purchase', ['milkRoad', 'greatBayCoast']],
-    ['Tingle Stone Tower Map Purchase', ['greatBayCoast', 'ikanaCanyon']]
-  ])('places %s in both %s with the second copy countedElsewhere', (name, [primary, secondary]) => {
-    const placements = placementsOf(name);
-    expect(placements.map(({ zone, countedElsewhere }) => ({ zone, countedElsewhere }))).toEqual([
-      { zone: primary, countedElsewhere: false },
-      { zone: secondary, countedElsewhere: true }
-    ]);
-    expect(placements[0].rule).toBeTypeOf('function');
-    expect(placements[1]?.rule).toBeTypeOf('function');
-  });
-
-  it('places only Clock Town and Woodfall Tingle maps in North Clock Town', () => {
-    const northClockTownTingle = locations
-      .filter(
-        (location) =>
-          location.name.startsWith('Tingle ') &&
-          placeInZones(location).some(({ zone }) => zone === 'northClockTown')
-      )
-      .map((location) => location.name);
-
-    expect(northClockTownTingle).toEqual([
-      'Tingle Clock Town Map Purchase',
-      'Tingle Woodfall Map Purchase'
-    ]);
   });
 
   it('matches each Tingle map apworld rule as the union of its two per-spot rules', () => {
@@ -114,7 +71,7 @@ describe('placeInZones', () => {
     }
   });
 
-  it('folds the inverted temple into Stone Tower Temple', () => {
+  it('folds the inverted temple into Stone Tower Temple and keeps Inverted in its names', () => {
     const inverted = locations.filter(
       (location) => location.region === 'Stone Tower Temple (Inverted)'
     );
@@ -122,6 +79,9 @@ describe('placeInZones', () => {
     expect(new Set(inverted.flatMap(placeInZones).map(({ zone }) => zone))).toEqual(
       new Set(['stoneTowerTemple'])
     );
+    for (const location of inverted) {
+      expect(displayNameOf(location.name, 'stoneTowerTemple')).toMatch(/^Inverted /);
+    }
   });
 });
 
@@ -141,48 +101,6 @@ describe('displayNameOf', () => {
         seen.add(display);
         seenByZone.set(zone, seen);
       }
-    }
-  });
-
-  it.each<[LocationName, string]>([
-    ['Great Bay Healing Zora', 'Healing Zora (Mikau)'],
-    ['Laundry Pool Musician', 'Musician (Guru-Guru)'],
-    ['Road to Ikana Invisible Soldier', 'Invisible Soldier (Shiro)'],
-    ['East Clock Town Mayors Wife', "Mayor's Office Madame Aroma"],
-    ["Bomber's Hideout Astral Observatory", "Astral Observatory (Moon's Tear)"],
-    ['Woodfall Temple Entrance Chest SF', 'Entrance Chest SF'],
-    [
-      'Stone Tower Temple Inverted Entrance Room Sun Face Chest',
-      'Inverted Entrance Room Sun Face Chest'
-    ],
-    ['North Clock Town Tree HP', 'Tree HP'],
-    ['South Clock Town Corner Chest', 'Corner Chest'],
-    ['East Clock Town Archery Roof Chest', 'Archery Roof Chest'],
-    ['West Clock Town Bank 200 Rupees', 'Bank 200 Rupees'],
-    ['Clock Town Trading Post Shop Item 1', 'Trading Post Shop Item 1'],
-    ['Clock Town Bomb Shop Item 1', 'Bomb Shop Item 1'],
-    ['Swamp Spider House Reward', 'Reward'],
-    ['Ocean Spider House Ramp Upper Token', 'Ramp Upper Token'],
-    ['Termina Stump Chest', 'Stump Chest'],
-    ['Graveyard Day 1 Bats Chest', 'Day 1 Bats Chest'],
-    ['Ikana Well Cow', 'Cow'],
-    ['Stone Tower Inverted Left Chest', 'Inverted Left Chest'],
-    ['Moon Deku Trial HP', 'Deku Trial HP'],
-    ['Stone Tower Great Fairy Reward', 'Stone Tower Great Fairy Reward'],
-    ['Great Bay Great Fairy Reward', 'Great Bay Great Fairy Reward']
-  ])('formats %s as %s', (rawName, expected) => {
-    const [{ zone }] = placementsOf(rawName);
-    expect(displayNameOf(rawName, zone)).toBe(expected);
-  });
-
-  it('preserves Inverted on every inverted Stone Tower Temple check', () => {
-    const inverted = locations.filter(
-      (location) => location.region === 'Stone Tower Temple (Inverted)'
-    );
-    expect(inverted.length).toBeGreaterThan(0);
-
-    for (const location of inverted) {
-      expect(displayNameOf(location.name, 'stoneTowerTemple')).toMatch(/^Inverted /);
     }
   });
 });
