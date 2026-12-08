@@ -206,9 +206,9 @@ location's logic region from step 5's generated data, then by name where the reg
   `Gorman Brothers Track` into Milk Road.
 - **By name, before the region:** the `Clock Town` region's 100 checks, split into the town's zones
   by about 20 prefixes (`East Clock Town`, `Laundry Pool`, `Stock Pot Inn`, the shops, the Milk
-  Bar, `Link's Inventory (...)` and the Clock Tower in South Clock Town, Tingle's maps in North
-  Clock Town, `Oath to Order` on the Moon), and `Road to Swamp` checks, which the `Southern
-  Swamp` region holds.
+  Bar, `Link's Inventory (...)` and the Clock Tower in South Clock Town, Tingle's maps in both
+  zones where he sells them, `Oath to Order` on the Moon), and `Road to Swamp` checks, which the
+  `Southern Swamp` region holds.
 - A test runs every location in the apworld through the rules and expects none in "Other", so a
   new apworld version shows what needs sorting.
 
@@ -218,14 +218,17 @@ Done (checks, tests, and the build pass, and all 420 locations sort into a zone;
 for step 7, which shows recomp checks on the page). What shifted:
 
 - MM3D's prefixes are a table by zone ID in `mm3d/seed/place-in-zone.ts`, typed so every zone has
-  an entry. `recomp/zones.ts` exports `placeInZone(location)`, which returns only the zone; how
-  recomp check names drop their zone for display is left to step 7.
+  an entry. `recomp/zones.ts` exports `placeInZones(location)`, which returns one placement for
+  most locations or two (primary plus `countedElsewhere`, each with its spot's logic) for Tingle
+  maps.
 - The region table covers all 46 regions, so a new one fails the type check. `Clock Town` and
   `Menu` map to Other, so a new town check the prefixes miss shows up in the test instead of in
   the wrong part of town.
 - Calls worth a look in play: the Clock Tower, `Link's Inventory (...)`, the postbox, and
-  `Before Clock Town Chest` in South Clock Town; Keaton, the Bombers' hide-and-seek, and Tingle's
-  maps in North Clock Town; the Trading Post, Bomb Shop, and Curiosity Shop in West Clock Town;
+  `Before Clock Town Chest` in South Clock Town; Keaton and the Bombers' hide-and-seek in North
+  Clock Town; each Tingle map in both zones where he sells it (primary plus `countedElsewhere`,
+  matching MM3D, with per-spot logic); the Trading Post, Bomb Shop, and Curiosity Shop in West
+  Clock Town;
   the Milk Bar, Bombers' Hideout, and Astral Observatory in East Clock Town; the Swamp Shooting
   Gallery on the road to the swamp; the Deku Palace butler race in Deku Palace; and Snowhead's
   Great Fairy in Snowhead (even though the apworld files it under `Snowhead Temple`). The other
@@ -287,7 +290,7 @@ Hero's Shield, the two starting songs, 3 hearts, 1 Ocean Skulltula token). What 
   in a recent list just goes back to the tracker.
 - Icons stay the 3DS ones for now.
 
-## 8. Multiworld (later)
+## 8. Multiworld
 
 - The multiworld source and session: connect to the Archipelago server with the `archipelago.js`
   TypeScript library as a `Tracker` client on the player's slot. Checked locations, received items,
@@ -308,6 +311,25 @@ Hero's Shield, the two starting songs, 3 hearts, 1 Ocean Skulltula token). What 
   received. Every logic-relevant item has the same total regardless of settings (settings only
   decide whether items are shuffled or locked in vanilla spots, and `skullsanity = ignore` also
   drops the Skulltula Token rules).
+
+Built (checks, tests, and the build pass; live play check against an Archipelago server is still
+open). What shifted:
+
+- `scripts/convert-ap-logic.mts` now writes each item's `Items.py` `num_exist` `count` into
+  `recomp/logic/generated/items.ts`, and `recomp/game.ts` adds `__init__.py`'s +1 copy for
+  Progressive Sword, Progressive Shield, and Progressive Wallet to compute multiworld pool totals.
+- `Progress` gained optional `received` and `scouted` fields so `RecompGame` and `Tracker` handle
+  multiworld received items (attributed to `'starting'`, local checks, or `{ player }`) and
+  incrementally scouted checked locations without changing MM3D or Recomp solo. `Tracker`'s needs
+  cache key includes received items so incoming multiworld items invalidate cached check needs.
+- `recomp/multiworld/passwords.ts` stores optional room passwords encrypted via Electron's
+  `safeStorage` in `multiworld-passwords.json` in `userData` (falling back to in-memory-only when OS
+  encryption isn't available).
+- `recomp/multiworld/source.ts` sorts `allLocations` in apworld order so check IDs (and saved
+  routes) stay stable across reconnects, keeps the last seed and progress visible if the connection
+  drops or a reconnect attempt fails, and only saves rooms to recent sessions once connected.
+- Items belonging to another game at a checked location show their name with `for <Player>` (`key:
+  null`), and `Landing.svelte` reveals the compact connect form inline inside the Multiworld poster.
 
 ## Open questions
 

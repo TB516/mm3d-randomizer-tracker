@@ -13,12 +13,16 @@ import {
 import { app, BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron';
 
 import { channels } from '../shared/ipc';
-import { type SessionKind, sessionKinds } from '../shared/tracker-state';
+import {
+  type MultiworldConnect,
+  type SeedSessionKind,
+  seedSessionKinds
+} from '../shared/tracker-state';
 import { Session } from './session';
 import { RememberedSession, Settings } from './settings';
 
-/** Each kind's file picker. */
-const seedDialogOptions: Record<SessionKind, OpenDialogOptions> = {
+/** Each seed-file kind's file picker. */
+const seedDialogOptions: Record<SeedSessionKind, OpenDialogOptions> = {
   mm3d: {
     title: 'Choose an MM3D seed',
     properties: ['openFile'],
@@ -63,7 +67,7 @@ const recompSaveFolder = (path: Path.Path) => {
  * @param kind - The kind of session.
  * @returns The folder, or undefined to leave it to Electron.
  */
-const startFolder = Effect.fn('startFolder')(function* (kind: SessionKind) {
+const startFolder = Effect.fn('startFolder')(function* (kind: SeedSessionKind) {
   const settings = yield* Settings;
   const remembered = yield* settings.folder(kind);
   if (remembered !== undefined || kind !== 'recomp-solo') return remembered;
@@ -85,7 +89,7 @@ const startFolder = Effect.fn('startFolder')(function* (kind: SessionKind) {
  * @returns Whether a session was opened, which it isn't when the picker is cancelled.
  */
 const chooseSeed = Effect.fn('chooseSeed')(
-  function* (window: BrowserWindow | null, kind: SessionKind) {
+  function* (window: BrowserWindow | null, kind: SeedSessionKind) {
     const defaultPath = yield* startFolder(kind);
     const options = {
       ...seedDialogOptions[kind],
@@ -119,10 +123,12 @@ const chooseSeed = Effect.fn('chooseSeed')(
  * @param port - The page's end of the channel.
  * @param stream - What to send.
  */
+type AppServices = Session | Settings;
+
 const sendOverPort = <A>(
-  runtime: ManagedRuntime.ManagedRuntime<Session | Settings, never>,
+  runtime: ManagedRuntime.ManagedRuntime<AppServices, never>,
   port: Electron.MessagePortMain,
-  stream: Stream.Stream<A, never, Session | Settings>
+  stream: Stream.Stream<A, never, AppServices>
 ) => {
   const fiber = runtime.runFork(
     Stream.runForEach(stream, (value) => Effect.sync(() => port.postMessage(value)))
@@ -132,15 +138,37 @@ const sendOverPort = <A>(
   port.start();
 };
 
-const decodeKind = Schema.decodeUnknownOption(Schema.Literals(sessionKinds));
+const MultiworldConnectRequest = Schema.Struct({
+  address: Schema.String,
+  slot: Schema.String,
+  password: Schema.String
+}) satisfies Schema.Codec<MultiworldConnect>;
+
+const decodeSeedKind = Schema.decodeUnknownOption(Schema.Literals(seedSessionKinds));
 const decodeSession = Schema.decodeUnknownOption(RememberedSession);
+const decodeMultiworldConnect = Schema.decodeUnknownOption(MultiworldConnectRequest);
+
+/**
+ * Opens a multiworld session, keeping any saved room password when the form's password is left
+ * blank and saving a newly typed password only once connecting succeeds.
+ *
+ * @param request - The server address, slot name, and optional password.
+ */
+const connectMultiworld = Effect.fn('connectMultiworld')(function* (request: MultiworldConnect) {
+  const address = request.address.trim();
+  const slot = request.slot.trim();
+  if (!address || !slot) return;
+
+  const session = yield* Session;
+  yield* session.open({ kind: 'recomp-multiworld', address, slot }, request.password || undefined);
+});
 
 /**
  * Registers the main process's IPC handlers.
  *
  * @param runtime - The app's Effect runtime, which owns the services the handlers use.
  */
-export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<Session | Settings, never>) => {
+export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<AppServices, never>) => {
   ipcMain.on(channels.watchTracker, (event) => {
     const [port] = event.ports;
     if (!port) return;
@@ -158,7 +186,7 @@ export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<Session | Settin
   // The commands return nothing more than whether they did anything. What they change reaches the
   // page through the states above.
   ipcMain.handle(channels.chooseSeed, (event, kind: unknown) =>
-    Option.match(decodeKind(kind), {
+    Option.match(decodeSeedKind(kind), {
       onNone: () => false,
       onSome: (kind) =>
         runtime.runPromise(chooseSeed(BrowserWindow.fromWebContents(event.sender), kind))
@@ -169,6 +197,13 @@ export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<Session | Settin
     Option.match(decodeSession(choice), {
       onNone: () => undefined,
       onSome: (choice) => runtime.runPromise(Session.use((session) => session.open(choice)))
+    })
+  );
+
+  ipcMain.handle(channels.connectMultiworld, (_event, request: unknown) =>
+    Option.match(decodeMultiworldConnect(request), {
+      onNone: () => undefined,
+      onSome: (request) => runtime.runPromise(connectMultiworld(request))
     })
   );
 

@@ -1,6 +1,8 @@
 import type { ItemName } from '../shared/items';
 import type { CheckNeeds, ItemInfo } from '../shared/tracker-state';
 import type { ZoneId } from '../shared/zones';
+import type { FoundItem } from './found-items';
+import type { Progress } from './source';
 
 /** One of the seed's checks, as the game sorts it. */
 export type GameCheck = {
@@ -9,8 +11,8 @@ export type GameCheck = {
   readonly zone: ZoneId;
   /** Whether a check in another zone already counts this shared item toward the overall total. */
   readonly countedElsewhere: boolean;
-  /** The item placed here. Only reaches the page once the check is collected. */
-  readonly item: ItemInfo;
+  /** The item placed here, if known from the seed. Only reaches the page once collected. */
+  readonly item: ItemInfo | null;
 };
 
 /**
@@ -54,22 +56,41 @@ export type Game<Seed> = {
    * Works out which checks logic can reach with what's been found.
    *
    * @param seed - The seed.
-   * @param checked - The checked locations.
+   * @param progress - The player's progress.
    * @returns Whether each check is in logic.
    */
-  readonly inLogic: (seed: Seed, checked: ReadonlySet<number>) => ReadonlyArray<boolean>;
+  readonly inLogic: (seed: Seed, progress: Progress) => ReadonlyArray<boolean>;
 
   /**
    * Works out what checks out of logic need. Slow, so the tracker keeps the answers.
    *
    * @param seed - The seed.
-   * @param checked - The checked locations.
+   * @param progress - The player's progress.
    * @param ids - The checks to work out.
    * @returns The checks out of logic and not collected, by ID.
    */
   readonly findNeeds: (
     seed: Seed,
-    checked: ReadonlySet<number>,
+    progress: Progress,
     ids: ReadonlyArray<number>
   ) => ReadonlyMap<number, CheckNeeds>;
+
+  /**
+   * Lists the items found so far when the source tracks received items separately from local
+   * checks. Return null to derive found items from collected checks and `startingItems`.
+   *
+   * @param seed - The seed.
+   * @param progress - The player's progress.
+   * @returns Each item found and where it came from, or null to use the default derivation.
+   */
+  readonly foundItems?: (seed: Seed, progress: Progress) => ReadonlyArray<FoundItem> | null;
+
+  /**
+   * Resolves scouted items for checked locations when the seed doesn't know items upfront.
+   *
+   * @param seed - The seed.
+   * @param progress - The player's progress.
+   * @returns Each check's scouted item (or null), or null if the seed already holds items.
+   */
+  readonly checkItems?: (seed: Seed, progress: Progress) => ReadonlyArray<ItemInfo | null> | null;
 };

@@ -11,6 +11,7 @@
   import { groupByZone } from './lib/checks';
   import { FoundItems, setFoundItems } from './lib/found-items';
   import { Route, setRoute } from './lib/route.svelte';
+  import { sessionKey } from './lib/sessions';
 
   /** The open session's state, or null with none open. Undefined until the first state arrives. */
   let tracker = $state<TrackerState | null>();
@@ -46,9 +47,9 @@
   $effect(() => {
     if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
   });
-  const seedPath = $derived(tracker?.session.path ?? null);
+  const activeSessionKey = $derived(tracker ? sessionKey(tracker.session) : null);
   $effect(() => {
-    route.open(seedPath);
+    route.open(activeSessionKey);
     selected = null;
     lit = null;
   });

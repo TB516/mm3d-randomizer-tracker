@@ -6,11 +6,14 @@ import type { ZoneId } from './zones';
 export type ItemInfo = {
   /**
    * The game's name for the item, such as `ITEM_HOOKSHOT`, which picks its icon. Null for an item
-   * the game has no name for, which shows by name.
+   * the game has no name for (such as an item for another game in a multiworld), which shows by
+   * name.
    */
   readonly key: ItemName | null;
   /** The randomizer's own name for the item. */
   readonly name: string;
+  /** In a multiworld, the player this item belongs to when it isn't the local player. */
+  readonly forPlayer?: string;
 };
 
 /** One of the seed's checks. A shared item has one check per zone that gives it. */
@@ -32,8 +35,11 @@ export type CheckState = {
   readonly item: ItemInfo | null;
 };
 
-/** Where an item was found: a check's `id`, or `starting` for a starting item. */
-export type ItemSource = number | 'starting';
+/**
+ * Where an item was found: a check's `id`, `'starting'` for a starting item, or another player's
+ * name when they sent it in a multiworld.
+ */
+export type ItemSource = number | 'starting' | { readonly player: string };
 
 /**
  * Something the inventory shows, which can be found: an item, song, or boss remains by name, the
@@ -72,22 +78,58 @@ export type CheckNeeds =
 /** The needs of checks out of logic, by their `id`. */
 export type ChecksNeeds = Readonly<Record<number, CheckNeeds>>;
 
-/** The kinds of session the tracker can open from a seed file. */
-export const sessionKinds = ['mm3d', 'recomp-solo'] as const;
+/** The kinds of session the tracker opens from a local seed file. */
+export const seedSessionKinds = ['mm3d', 'recomp-solo'] as const;
+
+/** A kind of session opened from a local seed file. */
+export type SeedSessionKind = (typeof seedSessionKinds)[number];
+
+/** The kinds of session the tracker can open. */
+export const sessionKinds = ['mm3d', 'recomp-solo', 'recomp-multiworld'] as const;
 
 /**
- * A kind of session: MM3D (a `code.ips` and Azahar), or a Majora's Mask: Recompiled solo seed (its
- * `AP_<seed>_solo.zip` and the save next to it).
+ * A kind of session: MM3D (a `code.ips` and Azahar), a Majora's Mask: Recompiled solo seed (its
+ * `AP_<seed>_solo.zip` and the save next to it), or a Majora's Mask: Recompiled multiworld room on
+ * an Archipelago server.
  */
 export type SessionKind = (typeof sessionKinds)[number];
 
-/** A session the tracker can open: which kind it is, and its seed file. */
-export type SessionChoice = {
-  readonly [Kind in SessionKind]: { readonly kind: Kind; readonly path: string };
-}[SessionKind];
+/** A session the tracker can open: a seed file, or an Archipelago multiworld room. */
+export type SessionChoice =
+  | { readonly kind: 'mm3d'; readonly path: string }
+  | { readonly kind: 'recomp-solo'; readonly path: string }
+  | { readonly kind: 'recomp-multiworld'; readonly address: string; readonly slot: string };
+
+/** Credentials for connecting to an Archipelago multiworld room. */
+export type MultiworldConnect = {
+  readonly address: string;
+  readonly slot: string;
+  readonly password: string;
+};
 
 /** The sessions opened most recently of each kind, newest first. */
-export type RecentSessions = Readonly<Record<SessionKind, ReadonlyArray<SessionChoice>>>;
+export type RecentSessions = {
+  readonly [Kind in SessionKind]: ReadonlyArray<Extract<SessionChoice, { readonly kind: Kind }>>;
+};
+
+/**
+ * Whether two sessions identify the same seed file or multiworld room.
+ *
+ * @param a - One session.
+ * @param b - The other, or none.
+ * @returns Whether they match.
+ */
+export const sameSession = (a: SessionChoice, b: SessionChoice | null | undefined) => {
+  if (!b || a.kind !== b.kind) return false;
+  if (a.kind === 'recomp-multiworld' && b.kind === 'recomp-multiworld') {
+    return a.address === b.address && a.slot === b.slot;
+  }
+  if (a.kind !== 'recomp-multiworld' && b.kind !== 'recomp-multiworld') {
+    return a.path === b.path;
+  }
+
+  return false;
+};
 
 /**
  * How far a session's source got in reading the seed and the player's progress. Every source uses
@@ -95,7 +137,9 @@ export type RecentSessions = Readonly<Record<SessionKind, ReadonlyArray<SessionC
  */
 export type SourceStatus =
   | { readonly status: 'loading' }
-  /** The seed didn't load. */
+  /** Multiworld: connecting to the Archipelago server. */
+  | { readonly status: 'connecting' }
+  /** The seed didn't load, or the initial multiworld connection failed. */
   | { readonly status: 'error'; readonly message: string }
   /** MM3D: Azahar isn't running, or its RPC server is off. */
   | { readonly status: 'waitingForAzahar' }
@@ -103,9 +147,11 @@ export type SourceStatus =
   | { readonly status: 'waitingForGame' }
   /** MM3D: the game is running, but no save file is loaded. */
   | { readonly status: 'waitingForFile' }
-  /** Recomp: the session hasn't been loaded in game yet, so its save is still empty. */
+  /** Recomp solo: the session hasn't been loaded in game yet, so its save is still empty. */
   | { readonly status: 'waitingForSession' }
   | { readonly status: 'tracking' }
+  /** Multiworld: lost the server connection; the last tracker state stays visible. */
+  | { readonly status: 'disconnected'; readonly message: string }
   /** Tracking stopped on an unexpected error and stays stopped until it's restarted. */
   | { readonly status: 'failed'; readonly message: string };
 

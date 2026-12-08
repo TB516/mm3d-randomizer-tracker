@@ -63,10 +63,10 @@ export class Mm3dGame extends Context.Service<Mm3dGame, Game<Mm3dSeed>>()(
 
       collected: (seed, checked) => findCollected(seed, checked).collected,
 
-      inLogic: (seed, checked) => {
+      inLogic: (seed, progress) => {
         const locationsInLogic = findLocationsInLogic(
           seed.logic,
-          findCollected(seed, checked).indexes
+          findCollected(seed, progress.checked).indexes
         );
 
         // A check made of several copies is in logic when any of them is.
@@ -75,8 +75,8 @@ export class Mm3dGame extends Context.Service<Mm3dGame, Game<Mm3dSeed>>()(
         );
       },
 
-      findNeeds: (seed, checked, ids) => {
-        const { collected, indexes } = findCollected(seed, checked);
+      findNeeds: (seed, progress, ids) => {
+        const { collected, indexes } = findCollected(seed, progress.checked);
         const queries = ids.flatMap((id) => {
           const check = seed.checks[id];
           return check && !collected[id] ? [{ id, locations: check.locations }] : [];

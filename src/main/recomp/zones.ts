@@ -1,6 +1,65 @@
 import type { ZoneId } from '../../shared/zones';
 import type { Location } from './logic/engine';
+import type { LocationName } from './logic/generated/locations';
 import type { RegionName } from './logic/generated/regions';
+import type { Rule } from './logic/helpers';
+
+/** Zones where Tingle sells maps. */
+type TingleZone =
+  | 'northClockTown'
+  | 'roadToSouthernSwamp'
+  | 'twinIslands'
+  | 'milkRoad'
+  | 'greatBayCoast'
+  | 'ikanaCanyon';
+
+/** Every Tingle map purchase location in the apworld. */
+type TingleMapLocation = Extract<LocationName, `Tingle ${string}`>;
+
+/**
+ * Where an apworld location is placed on the map: one zone for most checks, or both zones where
+ * Tingle sells a map (primary first, `countedElsewhere` second), with each Tingle spot's own rule.
+ */
+export type ZonePlacement = {
+  readonly zone: ZoneId;
+  readonly countedElsewhere: boolean;
+  /** Per-spot logic for locations placed in multiple zones; undefined uses the apworld rule. */
+  readonly rule?: Rule;
+};
+
+/**
+ * Each Tingle map appears in both zones where Tingle sells it: the first copy is counted toward
+ * the overall total and the second has `countedElsewhere: true`, matching MM3D.
+ */
+const tingleMapZones: Record<TingleMapLocation, readonly [TingleZone, TingleZone]> = {
+  'Tingle Clock Town Map Purchase': ['northClockTown', 'ikanaCanyon'],
+  'Tingle Woodfall Map Purchase': ['northClockTown', 'roadToSouthernSwamp'],
+  'Tingle Snowhead Map Purchase': ['roadToSouthernSwamp', 'twinIslands'],
+  'Tingle Romani Ranch Map Purchase': ['twinIslands', 'milkRoad'],
+  'Tingle Great Bay Map Purchase': ['milkRoad', 'greatBayCoast'],
+  'Tingle Stone Tower Map Purchase': ['greatBayCoast', 'ikanaCanyon']
+};
+
+const tingleMapZonesByName: ReadonlyMap<string, readonly [TingleZone, TingleZone]> = new Map(
+  Object.entries(tingleMapZones)
+);
+
+/**
+ * Per-spot logic for each of Tingle's six spots, matching the two branches of each Tingle map's
+ * rule in `logic/generated/locations.ts`.
+ */
+const tingleSpotRules: Record<TingleZone, Rule> = {
+  northClockTown: (state) => state.hasProjectiles() && state.canReach('Clock Town'),
+  roadToSouthernSwamp: (state) => state.hasProjectiles() && state.canReach('Southern Swamp'),
+  twinIslands: (state) => state.hasProjectiles() && state.canReach('Twin Islands'),
+  milkRoad: (state) => state.hasProjectiles() && state.canReach('Milk Road'),
+  greatBayCoast: (state) => state.hasProjectiles() && state.canReach('Great Bay'),
+  ikanaCanyon: (state) =>
+    state.hasProjectiles() &&
+    state.canReach('Ikana Canyon') &&
+    state.canUseIceArrows() &&
+    state.has('Hookshot')
+};
 
 /**
  * Locations whose name says their zone better than their region does, checked before the region.
@@ -20,8 +79,6 @@ const namePrefixes: ReadonlyArray<{ readonly prefix: string; readonly zone: Zone
   { prefix: 'Keaton Quiz', zone: 'northClockTown' },
   // The Bombers' game starts by the tree in North Clock Town.
   { prefix: 'Clock Town Hide-and-Seek', zone: 'northClockTown' },
-  // Tingle's maps all sit in the `Clock Town` region, wherever he's selling them.
-  { prefix: 'Tingle ', zone: 'northClockTown' },
 
   { prefix: 'East Clock Town', zone: 'eastClockTown' },
   { prefix: "Bomber's Hideout", zone: 'eastClockTown' },
@@ -101,13 +158,103 @@ const regionZones: Record<RegionName, ZoneId> = {
   'Stone Tower Temple (Inverted)': 'stoneTowerTemple'
 };
 
+/** Display names for apworld locations whose raw name is clearer with extra context. */
+const displayNames: ReadonlyMap<string, string> = new Map<LocationName, string>([
+  ['Great Bay Healing Zora', 'Healing Zora (Mikau)'],
+  ['Laundry Pool Musician', 'Musician (Guru-Guru)'],
+  ['Road to Ikana Invisible Soldier', 'Invisible Soldier (Shiro)'],
+  ['East Clock Town Mayors Wife', "Mayor's Office Madame Aroma"],
+  ["Bomber's Hideout Astral Observatory", "Astral Observatory (Moon's Tear)"],
+  ['Deku Palace HP', 'Garden HP']
+]);
+
 /**
- * Sorts an apworld location into its zone: by its name's prefix where one matches, otherwise by its
- * logic region.
+ * Redundant leading zone prefixes stripped from apworld check names for display, since the zone
+ * panel and route already show the zone heading. Checked per zone so shared prefixes like
+ * `Stone Tower ` never strip names placed in another zone (e.g. `Stone Tower Great Fairy Reward`
+ * in Ikana Canyon).
+ */
+const displayPrefixes: Record<ZoneId, ReadonlyArray<string>> = {
+  southClockTown: ['South Clock Town ', 'Clock Town '],
+  northClockTown: ['North Clock Town ', 'Clock Town '],
+  eastClockTown: ['East Clock Town '],
+  westClockTown: ['West Clock Town ', 'Clock Town '],
+  laundryPool: ['Laundry Pool '],
+  stockPotInn: ['Stock Pot Inn '],
+  terminaField: ['Termina '],
+  milkRoad: ['Milk Road '],
+  romaniRanch: ['Romani Ranch '],
+  roadToSouthernSwamp: ['Road to Swamp '],
+  southernSwamp: ['Southern Swamp '],
+  swampSpiderHouse: ['Swamp Spider House '],
+  dekuPalace: ['Deku Palace '],
+  woodfall: ['Woodfall '],
+  woodfallTemple: ['Woodfall Temple '],
+  mountainVillage: ['Mountain Village '],
+  twinIslands: ['Twin Islands '],
+  goronVillage: ['Goron Village '],
+  roadToSnowhead: ['Path to Snowhead '],
+  snowhead: ['Snowhead '],
+  snowheadTemple: ['Snowhead Temple '],
+  greatBayCoast: ['Great Bay '],
+  oceanSpiderHouse: ['Ocean Spider House '],
+  pinnacleRock: ['Pinnacle Rock '],
+  piratesFortress: ["Pirates' Fortress "],
+  zoraCape: ['Zora Cape '],
+  zoraHall: ['Zora Hall '],
+  greatBayTemple: ['Great Bay Temple '],
+  roadToIkana: ['Road to Ikana '],
+  ikanaGraveyard: ['Ikana Graveyard ', 'Graveyard '],
+  ikanaCanyon: ['Ikana Canyon '],
+  beneathTheWell: ['Ikana Well '],
+  ikanaCastle: ['Ikana Castle '],
+  secretShrine: ['Secret Shrine '],
+  stoneTower: ['Stone Tower '],
+  stoneTowerTemple: ['Stone Tower Temple '],
+  moon: ['Moon '],
+  other: []
+};
+
+/**
+ * Formats an apworld location name for display inside its zone: applies any clarified label first,
+ * otherwise strips a redundant leading zone prefix while keeping the full name if stripping would
+ * leave it empty.
+ *
+ * @param name - The raw location name from the apworld.
+ * @param zone - The zone the check is shown in.
+ * @returns The display name for the check list and route.
+ */
+export const displayNameOf = (name: string, zone: ZoneId): string => {
+  const custom = displayNames.get(name);
+  if (custom) return custom;
+
+  const prefix = displayPrefixes[zone].find((each) => name.startsWith(each));
+  if (!prefix) return name;
+
+  return name.slice(prefix.length).trim() || name;
+};
+
+/**
+ * Sorts an apworld location into its zone(s): Tingle maps go in both zones where Tingle sells
+ * them (primary first, `countedElsewhere` second) with per-spot rules; other locations go into one
+ * zone by name prefix where one matches, otherwise by logic region.
  *
  * @param location - A location from the generated logic.
- * @returns Its zone, or `other` for a `Clock Town` check no prefix matches.
+ * @returns One placement for regular checks, or two for Tingle maps.
  */
-export const placeInZone = (location: Pick<Location, 'name' | 'region'>): ZoneId =>
-  namePrefixes.find(({ prefix }) => location.name.startsWith(prefix))?.zone ??
-  regionZones[location.region];
+export const placeInZones = (
+  location: Pick<Location, 'name' | 'region'>
+): readonly [ZonePlacement, ...ZonePlacement[]] => {
+  const tingleZones = tingleMapZonesByName.get(location.name);
+  if (tingleZones) {
+    return [
+      { zone: tingleZones[0], countedElsewhere: false, rule: tingleSpotRules[tingleZones[0]] },
+      { zone: tingleZones[1], countedElsewhere: true, rule: tingleSpotRules[tingleZones[1]] }
+    ];
+  }
+
+  const zone =
+    namePrefixes.find(({ prefix }) => location.name.startsWith(prefix))?.zone ??
+    regionZones[location.region];
+  return [{ zone, countedElsewhere: false }];
+};

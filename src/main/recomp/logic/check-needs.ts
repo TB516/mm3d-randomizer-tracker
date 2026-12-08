@@ -1,8 +1,13 @@
-import { findLocationsInLogic, type LogicSeed } from './engine';
+import { evaluateLogic, type LogicResult, type LogicSeed } from './engine';
 import { items } from './generated/items';
+import type { Rule } from './helpers';
 
-/** A check to work out the needs of, by the location it is. */
-type NeedsQuery = { readonly id: number; readonly location: string };
+/** A check to work out the needs of, by its location and an optional per-spot rule override. */
+type NeedsQuery = {
+  readonly id: number;
+  readonly location: string;
+  readonly rule?: Rule;
+};
 
 /** Items by their name in the apworld, with how many. */
 type ItemCounts = ReadonlyMap<string, number>;
@@ -39,6 +44,9 @@ const toNeededItems = (counts: ItemCounts) =>
 const expand = (counts: ItemCounts) =>
   [...counts].flatMap(([item, count]) => Array.from({ length: count }, () => item));
 
+const isInLogic = (result: LogicResult, check: NeedsQuery) =>
+  check.rule ? check.rule(result.state) : result.inLogic.has(check.location);
+
 /**
  * Finds one set of items that reaches a check. Starting from everything, it drops items in halves
  * while the rest still works, so the few items a check needs are found without trying every item
@@ -58,7 +66,7 @@ const trimNeeded = (
   check: NeedsQuery
 ) => {
   const needed = new Map(everything);
-  const works = () => findLocationsInLogic(seed, [...found, ...expand(needed)]).has(check.location);
+  const works = () => isInLogic(evaluateLogic(seed, [...found, ...expand(needed)]), check);
 
   const dropUnneeded = (group: ReadonlyArray<string>) => {
     for (const item of group) needed.delete(item);
@@ -106,8 +114,8 @@ export const findChecksNeeds = (
   missing: ItemCounts,
   checks: ReadonlyArray<NeedsQuery>
 ) => {
-  const inLogicNow = findLocationsInLogic(seed, found);
-  const blocked = checks.filter((check) => !inLogicNow.has(check.location));
+  const now = evaluateLogic(seed, found);
+  const blocked = checks.filter((check) => !isInLogic(now, check));
   const needs = new Map<number, CheckNeeds>();
   if (blocked.length === 0) return needs;
 
@@ -116,14 +124,14 @@ export const findChecksNeeds = (
   // One search per item answers every check at once.
   const singles = new Map<number, Map<string, number>>();
   for (const item of outThere.keys()) {
-    const inLogic = findLocationsInLogic(seed, [...found, item]);
+    const result = evaluateLogic(seed, [...found, item]);
     for (const check of blocked) {
-      if (!inLogic.has(check.location)) continue;
+      if (!isInLogic(result, check)) continue;
       singles.set(check.id, (singles.get(check.id) ?? new Map()).set(item, 1));
     }
   }
 
-  const inLogicWithEverything = findLocationsInLogic(seed, [...found, ...expand(outThere)]);
+  const withEverything = evaluateLogic(seed, [...found, ...expand(outThere)]);
 
   for (const check of blocked) {
     const single = singles.get(check.id);
@@ -132,7 +140,7 @@ export const findChecksNeeds = (
       continue;
     }
 
-    if (!inLogicWithEverything.has(check.location)) {
+    if (!isInLogic(withEverything, check)) {
       needs.set(check.id, { kind: 'unreachable' });
       continue;
     }

@@ -1,6 +1,6 @@
 import { type LocationName, locations } from './generated/locations';
 import { type RegionName, regions } from './generated/regions';
-import { createLogicState, type Rule } from './helpers';
+import { createLogicState, type LogicState, type Rule } from './helpers';
 import type { LogicSettings } from './settings';
 
 /** A region from the apworld's logic, as `scripts/convert-ap-logic.mts` writes it. */
@@ -39,18 +39,24 @@ const spiderHouseRewards = new Set<LocationName>([
 
 const regionsByName = new Map(regions.map((region) => [region.name, region]));
 
+/** The fixed-point result of sweeping a seed's logic: reached locations and the final state. */
+export type LogicResult = {
+  readonly inLogic: ReadonlySet<string>;
+  readonly state: LogicState;
+};
+
 /**
- * Finds every location in logic, the way Archipelago sweeps: from `Menu`, follow exits whose rules
- * pass, and find locations whose region is reached and whose rule passes, until nothing new opens
- * up. Rules can ask whether a region or location is reached, so each pass goes over everything
- * again. Logic only follows the rules, so it's the same for both logic difficulties.
+ * Sweeps a seed's logic the way Archipelago does: from `Menu`, follow exits whose rules pass, and
+ * find locations whose region is reached and whose rule passes, until nothing new opens up. Rules
+ * can ask whether a region or location is reached, so each pass goes over everything again. Logic
+ * only follows the rules, so it's the same for both logic difficulties.
  *
  * @param seed - What logic needs from the seed.
  * @param items - Every item to count as found, by name: the starting items, the items at checked
  *   locations, and any to see what they would open. Names logic doesn't use are ignored.
- * @returns The names of every location in logic, including the seed's victory.
+ * @returns The reached location names (including the seed's victory) and the converged state.
  */
-export const findLocationsInLogic = (seed: LogicSeed, items: Iterable<string>) => {
+export const evaluateLogic = (seed: LogicSeed, items: Iterable<string>): LogicResult => {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
 
@@ -113,5 +119,15 @@ export const findLocationsInLogic = (seed: LogicSeed, items: Iterable<string>) =
     changed = findLocations() || opened;
   }
 
-  return inLogic;
+  return { inLogic, state };
 };
+
+/**
+ * Finds every location in logic for a seed with the given items.
+ *
+ * @param seed - What logic needs from the seed.
+ * @param items - Every item to count as found, by name.
+ * @returns The names of every location in logic, including the seed's victory.
+ */
+export const findLocationsInLogic = (seed: LogicSeed, items: Iterable<string>) =>
+  evaluateLogic(seed, items).inLogic;

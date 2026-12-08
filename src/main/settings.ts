@@ -5,6 +5,8 @@ import { app } from 'electron';
 
 import {
   type RecentSessions,
+  sameSession,
+  type SeedSessionKind,
   type SessionChoice,
   type SessionKind,
   sessionKinds
@@ -16,10 +18,15 @@ const settingsFileName = 'settings.json';
 const recentPerKind = 8;
 
 /** A session to open again, as the settings file stores it. Also checks the page's requests. */
-export const RememberedSession = Schema.Struct({
-  kind: Schema.Literals(sessionKinds),
-  path: Schema.String
-}) satisfies Schema.Codec<SessionChoice>;
+export const RememberedSession = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('mm3d'), path: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal('recomp-solo'), path: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('recomp-multiworld'),
+    address: Schema.String,
+    slot: Schema.String
+  })
+]) satisfies Schema.Codec<SessionChoice>;
 
 /** The settings file's contents. */
 const SettingsData = Schema.Struct({
@@ -51,10 +58,7 @@ const SettingsFile = Schema.fromJsonString(SettingsData, { space: 2 });
 const addRecent = (recent: ReadonlyArray<SessionChoice>, session: SessionChoice) => {
   const counts = new Map<SessionKind, number>();
 
-  return [
-    session,
-    ...recent.filter((each) => each.kind !== session.kind || each.path !== session.path)
-  ].filter((each) => {
+  return [session, ...recent.filter((each) => !sameSession(each, session))].filter((each) => {
     const count = (counts.get(each.kind) ?? 0) + 1;
     counts.set(each.kind, count);
     return count <= recentPerKind;
@@ -69,7 +73,8 @@ const addRecent = (recent: ReadonlyArray<SessionChoice>, session: SessionChoice)
  */
 const groupRecent = (recent: ReadonlyArray<SessionChoice>): RecentSessions => ({
   mm3d: recent.filter((each) => each.kind === 'mm3d'),
-  'recomp-solo': recent.filter((each) => each.kind === 'recomp-solo')
+  'recomp-solo': recent.filter((each) => each.kind === 'recomp-solo'),
+  'recomp-multiworld': recent.filter((each) => each.kind === 'recomp-multiworld')
 });
 
 /** What the app remembers between launches. */
@@ -96,7 +101,7 @@ export class Settings extends Context.Service<
      * @param kind - The kind of session.
      * @returns The folder, or undefined if its picker hasn't been used.
      */
-    readonly folder: (kind: SessionKind) => Effect.Effect<string | undefined>;
+    readonly folder: (kind: SeedSessionKind) => Effect.Effect<string | undefined>;
 
     /**
      * Remembers the folder a kind's file picker chose from, to start there next time.
@@ -104,7 +109,7 @@ export class Settings extends Context.Service<
      * @param kind - The kind of session.
      * @param folder - The folder.
      */
-    readonly rememberFolder: (kind: SessionKind, folder: string) => Effect.Effect<void>;
+    readonly rememberFolder: (kind: SeedSessionKind, folder: string) => Effect.Effect<void>;
   }
 >()('mm3d-randomizer-tracker/main/Settings') {
   /**
@@ -152,7 +157,7 @@ export class Settings extends Context.Service<
               sessionKinds.every(
                 (kind) =>
                   a[kind].length === b[kind].length &&
-                  a[kind].every((each, at) => each.path === b[kind][at]?.path)
+                  a[kind].every((each, at) => sameSession(each, b[kind][at]))
               )
             )
           ),

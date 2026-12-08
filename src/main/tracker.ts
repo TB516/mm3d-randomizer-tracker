@@ -3,7 +3,7 @@ import { Context, Effect, FiberHandle, Option, Stream } from 'effect';
 import type { CheckNeeds, ChecksNeeds, SessionChoice, TrackerState } from '../shared/tracker-state';
 import { addFoundItems, emptyInventory, type FoundItem } from './found-items';
 import type { Game, GameCheck } from './game';
-import type { Source, SourceState } from './source';
+import type { Progress, Source, SourceState } from './source';
 
 /**
  * Lists the items found at collected checks and the starting items. Only collected checks count,
@@ -22,7 +22,7 @@ const findFoundItems = (
   ...startingItems.map((name) => ({ name, source: 'starting' as const })),
   // A shared item counts once, at the check the overall total counts it at.
   ...checks.flatMap((check, at) => {
-    const name = check.item.key;
+    const name = check.item?.key;
     return collected[at] && !check.countedElsewhere && name ? [{ name, source: at }] : [];
   })
 ];
@@ -78,16 +78,16 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
       const checks = game.checks(seed);
       const collected = progress && game.collected(seed, progress.checked);
       // Null until tracking, since nothing is known about what's been found.
-      const inLogic = progress && game.inLogic(seed, progress.checked);
+      const inLogic = progress && game.inLogic(seed, progress);
+      const checkItems = progress && game.checkItems?.(seed, progress);
       // A source with no live inventory builds it from what's been found alone.
-      const shown =
+      const found =
         progress &&
         collected &&
-        addFoundItems(
-          progress.held ?? emptyInventory,
-          findFoundItems(checks, collected, game.startingItems(seed)),
-          game.baseHearts
-        );
+        (game.foundItems?.(seed, progress) ??
+          findFoundItems(checks, collected, game.startingItems(seed)));
+      const shown =
+        progress && found && addFoundItems(progress.held ?? emptyInventory, found, game.baseHearts);
 
       return {
         ...empty,
@@ -99,7 +99,7 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
           inLogic: inLogic?.[at] ?? null,
           countedElsewhere: check.countedElsewhere,
           // Only a collected check says what it gave, so the page never learns an item early.
-          item: collected?.[at] ? check.item : null
+          item: collected?.[at] ? (checkItems?.[at] ?? check.item) : null
         })),
         inventory: shown?.inventory ?? null,
         bottleContents: shown?.bottleContents ?? [],
@@ -114,20 +114,29 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
     );
 
     /**
-     * Identifies which checks are collected, so needs are kept until it changes.
+     * Identifies the progress state that affects logic and needs (collected checks and, in
+     * multiworld, received items), so needs are kept until it changes.
      *
-     * @param collected - Whether each check is collected.
-     * @returns One character per check.
+     * @param seed - The seed.
+     * @param progress - The player's progress.
+     * @returns A key that changes whenever collected checks or received items do.
      */
-    const collectedKey = (collected: ReadonlyArray<boolean>) =>
-      collected.map((each) => (each ? '1' : '0')).join('');
+    const progressKey = (seed: Seed, progress: Progress) => {
+      const checksKey = game
+        .collected(seed, progress.checked)
+        .map((each) => (each ? '1' : '0'))
+        .join('');
+      if (!progress.received) return checksKey;
 
-    // Needs only change when the seed or the collected checks do, so they're kept until then.
+      return `${checksKey}|${progress.received.map((item) => item.name).join('\0')}`;
+    };
+
+    // Needs only change when the seed, collected checks, or received items do.
     let cache: {
       readonly seed: Seed | null;
-      readonly collected: string;
+      readonly progress: string;
       readonly needs: Map<number, CheckNeeds>;
-    } = { seed: null, collected: '', needs: new Map() };
+    } = { seed: null, progress: '', needs: new Map() };
 
     const findNeeds = Effect.fn('Tracker.findNeeds')(function* (ids: ReadonlyArray<number>) {
       // The source starts with its current state.
@@ -137,13 +146,13 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
       const { seed, progress } = current.value;
       if (!seed || !progress) return {};
 
-      const key = collectedKey(game.collected(seed, progress.checked));
-      if (cache.seed !== seed || cache.collected !== key) {
-        cache = { seed, collected: key, needs: new Map() };
+      const key = progressKey(seed, progress);
+      if (cache.seed !== seed || cache.progress !== key) {
+        cache = { seed, progress: key, needs: new Map() };
       }
 
       const unknown = ids.filter((id) => !cache.needs.has(id));
-      for (const [id, needs] of game.findNeeds(seed, progress.checked, unknown)) {
+      for (const [id, needs] of game.findNeeds(seed, progress, unknown)) {
         cache.needs.set(id, needs);
       }
 
@@ -172,16 +181,16 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
       }
     });
 
-    // Starts again whenever the seed or the collected checks change, dropping a run that's out
-    // of date.
+    // Starts again whenever the seed, collected checks, or received items change, dropping a run
+    // that's out of date.
     const findingAllNeeds = yield* FiberHandle.make();
     yield* source.changes.pipe(
       Stream.map(({ seed, progress }) => ({
         seed,
         // Null until tracking, so reaching a new file with nothing collected still counts.
-        collected: seed && progress && collectedKey(game.collected(seed, progress.checked))
+        progress: seed && progress && progressKey(seed, progress)
       })),
-      Stream.changesWith((a, b) => a.seed === b.seed && a.collected === b.collected),
+      Stream.changesWith((a, b) => a.seed === b.seed && a.progress === b.progress),
       Stream.runForEach(({ seed }) =>
         seed
           ? FiberHandle.run(findingAllNeeds, findAllNeeds(game.checks(seed)))

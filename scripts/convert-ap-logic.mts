@@ -96,7 +96,7 @@ const missingItems = new Set(["Great Fairy's Mask"]);
 const victory = { location: 'Defeat Majora', item: 'Victory' };
 
 type Rule = string | null;
-type Item = { readonly name: string; readonly id: string | null };
+type Item = { readonly name: string; readonly id: string | null; readonly count: number };
 type Region = {
   readonly name: string;
   readonly exits: ReadonlyArray<{ readonly to: string; rule: Rule }>;
@@ -240,10 +240,26 @@ const readConstants = (root: Node) => {
 };
 
 /**
+ * Reads an item's `num_exist` count from `Items.py`, defaulting to 1 when omitted (as
+ * `MMRItemData` does) and 0 for event items without an ID.
+ *
+ * @param node - The `num_exist` argument, if given.
+ * @param hasId - Whether the item has an Archipelago ID.
+ * @returns How many copies `Items.py` defines.
+ */
+const readCount = Effect.fnUntraced(function* (node: Node | undefined, hasId: boolean) {
+  if (!hasId) return 0;
+  if (!node) return 1;
+  if (node.type !== 'integer') return yield* unexpected('num_exist', node);
+
+  return Number(node.text);
+});
+
+/**
  * Reads `item_data_table` from `Items.py`.
  *
  * @param root - `Items.py`'s syntax tree.
- * @returns Every item with its ID, or null for the `Victory` event.
+ * @returns Every item with its ID (or null for the `Victory` event) and `num_exist` count.
  */
 const readItems = Effect.fnUntraced(function* (root: Node) {
   const entries = yield* readDictionary(yield* findAssignment(root, 'item_data_table'));
@@ -251,7 +267,12 @@ const readItems = Effect.fnUntraced(function* (root: Node) {
   return yield* Effect.forEach(entries, ([name, value]) =>
     Effect.gen(function* () {
       const { keywords } = yield* readDataCall(value, 'MMRItemData');
-      const item: Item = { name, id: yield* readId(keywords.get('code')) };
+      const id = yield* readId(keywords.get('code'));
+      const item: Item = {
+        name,
+        id,
+        count: yield* readCount(keywords.get('num_exist'), id !== null)
+      };
       return item;
     })
   );
@@ -536,9 +557,16 @@ const writeItemsFile = (header: string, items: ReadonlyArray<Item>) => `${header
 /** Every item's name in the apworld. */
 export type ItemName = ${writeUnion(items.map((item) => item.name))};
 
-/** Every item with its Archipelago ID, in \`Items.py\`'s order. \`Victory\` is an event, with no ID. */
-export const items: ReadonlyArray<{ readonly name: ItemName; readonly id: number | null }> = [
-${items.map(({ name, id }) => `  { name: ${quote(name)}, id: ${id ?? 'null'} }`).join(',\n')}
+/**
+ * Every item with its Archipelago ID and \`Items.py\` \`num_exist\` count, in \`Items.py\`'s order.
+ * \`Victory\` is an event, with no ID and count 0.
+ */
+export const items: ReadonlyArray<{
+  readonly name: ItemName;
+  readonly id: number | null;
+  readonly count: number;
+}> = [
+${items.map(({ name, id, count }) => `  { name: ${quote(name)}, id: ${id ?? 'null'}, count: ${count} }`).join(',\n')}
 ];
 `;
 

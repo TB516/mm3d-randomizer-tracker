@@ -3,9 +3,10 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { channels } from '../shared/ipc';
 import type {
   ChecksNeeds,
+  MultiworldConnect,
   RecentSessions,
+  SeedSessionKind,
   SessionChoice,
-  SessionKind,
   TrackerState
 } from '../shared/tracker-state';
 
@@ -52,7 +53,7 @@ const api = {
    * @param kind - The kind of session.
    * @returns Whether a session was opened.
    */
-  chooseSeed: (kind: SessionKind): Promise<boolean> =>
+  chooseSeed: (kind: SeedSessionKind): Promise<boolean> =>
     ipcRenderer.invoke(channels.chooseSeed, kind),
 
   /**
@@ -62,6 +63,14 @@ const api = {
    */
   openSession: (choice: SessionChoice): Promise<void> =>
     ipcRenderer.invoke(channels.openSession, choice),
+
+  /**
+   * Connects to an Archipelago multiworld room, remembering any non-empty password securely.
+   *
+   * @param options - The server address, slot name, and optional password.
+   */
+  connectMultiworld: (options: MultiworldConnect): Promise<void> =>
+    ipcRenderer.invoke(channels.connectMultiworld, options),
 
   /** Drops the connection to the game and starts reaching it again. */
   restartTracking: (): Promise<void> => ipcRenderer.invoke(channels.restartTracking),

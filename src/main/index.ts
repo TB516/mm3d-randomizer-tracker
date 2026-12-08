@@ -3,11 +3,14 @@ import { Layer, ManagedRuntime } from 'effect';
 import { app, BrowserWindow, Menu } from 'electron';
 
 import { setupIpc } from './ipc';
+import { MultiworldPasswords } from './recomp/multiworld/passwords';
 import { Session } from './session';
 import { Settings } from './settings';
 import { createWindow } from './window';
 
-const runtime = ManagedRuntime.make(Session.layer.pipe(Layer.provideMerge(Settings.layer)));
+const runtime = ManagedRuntime.make(
+  Session.layer.pipe(Layer.provide(MultiworldPasswords.layer), Layer.provideMerge(Settings.layer))
+);
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('io.github.tb516.mm3d_randomizer_tracker');
