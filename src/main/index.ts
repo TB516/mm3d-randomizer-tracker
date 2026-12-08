@@ -1,6 +1,6 @@
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { Layer, ManagedRuntime } from 'effect';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, Menu } from 'electron';
 
 import { setupIpc } from './ipc';
 import { Session } from './session';
@@ -11,6 +11,10 @@ const runtime = ManagedRuntime.make(Session.layer.pipe(Layer.provideMerge(Settin
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('io.github.tb516.mm3d_randomizer_tracker');
+
+  // Drop the default File/Edit/View bar on Linux and Windows so Alt or WM shortcuts never reveal
+  // it. macOS keeps its menu for standard system shortcuts like Copy and Quit.
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
   // F12 toggles DevTools in development; reload shortcuts are disabled in production.
   app.on('browser-window-created', (_event, window) =>

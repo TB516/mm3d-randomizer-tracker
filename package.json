@@ -6,6 +6,7 @@
   "author": "TB516",
   "main": "./out/main/index.js",
   "scripts": {
+    "prepare": "install-electron",
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "lint": "oxlint",

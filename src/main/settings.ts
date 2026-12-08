@@ -13,7 +13,7 @@ import {
 const settingsFileName = 'settings.json';
 
 /** How many recent sessions of each kind the landing screen lists. */
-const recentPerKind = 3;
+const recentPerKind = 8;
 
 /** A session to open again, as the settings file stores it. Also checks the page's requests. */
 export const RememberedSession = Schema.Struct({

@@ -137,21 +137,26 @@
 
         <div class="recent">
           <h3>Recent</h3>
-          {#each kind ? recent[kind] : [] as session (session.path)}
-            {@const isActive = sameSession(session, active)}
-            <button
-              class="recent-item"
-              class:active={isActive}
-              aria-current={isActive ? 'true' : undefined}
-              title={isActive ? `${session.path}\nOpen now` : session.path}
-              onclick={() => resume(session)}
-            >
-              <span class="recent-name">{sessionLabel(session)}</span>
-              {#if isActive}<span class="dot" aria-hidden="true"></span>{/if}
-            </button>
-          {:else}
-            <p class="recent-empty">{banner.emptyRecent}</p>
-          {/each}
+          <div class="recent-list">
+            {#each kind ? recent[kind] : [] as session (session.path)}
+              {@const isActive = sameSession(session, active)}
+              <button
+                class="recent-item"
+                class:active={isActive}
+                aria-current={isActive ? 'true' : undefined}
+                title={isActive ? `${session.path}\nOpen now` : session.path}
+                onclick={() => resume(session)}
+              >
+                <span class="recent-name">{sessionLabel(session)}</span>
+                <span class="recent-tail" aria-hidden="true">
+                  {#if isActive}<span class="dot"></span>{/if}
+                  <svg class="chevron" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+                </span>
+              </button>
+            {:else}
+              <p class="recent-empty">{banner.emptyRecent}</p>
+            {/each}
+          </div>
         </div>
       </section>
     {/each}
@@ -163,7 +168,7 @@
     height: 100vh;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 8px;
     padding: 0 16px 16px;
     overflow: auto;
   }
@@ -174,8 +179,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    width: 100%;
+    max-width: 1920px;
     height: 56px;
-    border-bottom: 1px solid var(--line);
+    margin: 0 auto;
   }
 
   h1 {
@@ -184,7 +191,7 @@
   }
 
   .back {
-    padding: 5px 11px;
+    padding: 6px 13px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface);
@@ -198,26 +205,32 @@
   }
 
   .columns {
+    flex: 1;
+    min-height: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+    gap: clamp(14px, 1.3vw, 20px);
     width: 100%;
-    max-width: 1100px;
-    /* Centered in the space under the header, on a window taller than the banners. */
+    max-width: 1920px;
+    max-height: 980px;
+    /* Centered on ultra-wide or very tall screens, filling the window at normal desktop sizes. */
     margin: auto;
   }
 
   @media (max-width: 720px) {
     .columns {
+      flex: none;
+      max-height: none;
       grid-template-columns: 1fr;
     }
   }
 
   .column {
+    min-height: 0;
     display: flex;
     flex-direction: column;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--surface);
     overflow: hidden;
   }
@@ -229,11 +242,12 @@
   /* A tall banner over Termina's map, which opens the kind's file picker. */
   .poster {
     position: relative;
+    flex: 1.05;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 300px;
-    padding: 18px;
+    min-height: 280px;
+    padding: clamp(22px, 2vw, 32px);
     border: 0;
     border-bottom: 1px solid var(--line);
     background: var(--surface);
@@ -254,22 +268,22 @@
 
   .art-bg {
     background-image: var(--termina);
-    background-size: 260% auto;
-    opacity: 0.36;
+    background-size: 240% auto;
+    opacity: 0.42;
   }
 
   .mm3d .art-bg {
-    background-position: 48% 36%;
+    background-position: 50% 44%;
     filter: saturate(1.15) sepia(0.24);
   }
 
   .solo .art-bg {
-    background-position: 24% 64%;
+    background-position: 26% 72%;
     filter: saturate(1.2) hue-rotate(18deg);
   }
 
   .multi .art-bg {
-    background-position: 64% 32%;
+    background-position: 74% 38%;
     filter: saturate(1.15) hue-rotate(92deg);
   }
 
@@ -277,7 +291,7 @@
     background: linear-gradient(
       180deg,
       rgba(244, 195, 90, 0.14) 0%,
-      rgba(34, 28, 60, 0.72) 48%,
+      rgba(34, 28, 60, 0.68) 46%,
       rgba(24, 22, 50, 0.98) 100%
     );
   }
@@ -286,7 +300,7 @@
     background: linear-gradient(
       180deg,
       rgba(126, 114, 232, 0.22) 0%,
-      rgba(30, 27, 64, 0.72) 48%,
+      rgba(30, 27, 64, 0.68) 46%,
       rgba(21, 20, 46, 0.98) 100%
     );
   }
@@ -295,7 +309,7 @@
     background: linear-gradient(
       180deg,
       rgba(111, 211, 138, 0.16) 0%,
-      rgba(24, 40, 58, 0.74) 48%,
+      rgba(24, 40, 58, 0.7) 46%,
       rgba(21, 20, 46, 0.98) 100%
     );
   }
@@ -309,7 +323,7 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 8px;
+    gap: 12px;
   }
 
   .art {
@@ -318,62 +332,64 @@
   }
 
   .art img {
-    width: 56px;
-    height: 56px;
+    width: clamp(64px, 5vw, 88px);
+    height: clamp(64px, 5vw, 88px);
     object-fit: contain;
-    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
   }
 
   .art img + img {
-    width: 34px;
-    height: 34px;
-    margin: 0 0 -2px -10px;
+    width: clamp(38px, 3vw, 54px);
+    height: clamp(38px, 3vw, 54px);
+    margin: 0 0 -2px -12px;
     opacity: 0.92;
   }
 
   .badge {
-    padding: 2px 8px;
-    border: 1px solid rgba(236, 232, 248, 0.16);
+    padding: 4px 11px;
+    border: 1px solid rgba(236, 232, 248, 0.18);
     border-radius: 999px;
     background: rgba(21, 20, 44, 0.72);
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 600;
   }
 
   .body {
-    margin-top: 22px;
+    margin-top: 24px;
   }
 
   h2 {
-    margin-bottom: 5px;
-    font-size: 17px;
-    line-height: 1.25;
+    margin-bottom: 8px;
+    font-size: clamp(20px, 1.55vw, 26px);
+    letter-spacing: -0.015em;
+    line-height: 1.2;
   }
 
   .body p {
-    margin-bottom: 14px;
+    max-width: 54ch;
+    margin-bottom: 20px;
     color: var(--dim);
-    font-size: 12.5px;
-    line-height: 1.45;
+    font-size: clamp(13.5px, 0.95vw, 15px);
+    line-height: 1.5;
   }
 
   code {
-    padding: 1px 4px;
+    padding: 1px 5px;
     border-radius: 4px;
     background: rgba(21, 20, 44, 0.78);
     color: var(--ink);
-    font-size: 11.5px;
+    font-size: 0.9em;
     white-space: nowrap;
   }
 
   .cta {
     display: inline-block;
-    padding: 6px 11px;
-    border: 1px solid rgba(244, 195, 90, 0.38);
-    border-radius: 7px;
+    padding: 9px 16px;
+    border: 1px solid rgba(244, 195, 90, 0.42);
+    border-radius: 9px;
     background: rgba(21, 20, 44, 0.72);
     color: var(--moon);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     transition:
       background 120ms ease,
@@ -396,60 +412,103 @@
   /* Each kind's recent sessions, to open again in one click. */
   .recent {
     flex: 1;
+    min-height: 180px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 10px;
+    gap: 8px;
+    padding: 14px 14px 16px;
     background: var(--well);
   }
 
   h3 {
-    padding: 2px 6px 4px;
+    flex: none;
+    padding: 2px 10px 4px;
     color: var(--dim);
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 600;
   }
 
+  .recent-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+  }
+
+  /* Each row is a button to reopen that session, so it looks like one even without hovering. */
   .recent-item {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 6px 8px;
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
     text-align: left;
   }
 
   .recent-item:hover {
+    border-color: var(--moon);
     background: var(--surface-raised);
   }
 
   .recent-item.active {
+    border-color: rgba(244, 195, 90, 0.45);
     background: rgba(244, 195, 90, 0.1);
+  }
+
+  .recent-item.active:hover {
+    border-color: var(--moon);
+    background: rgba(244, 195, 90, 0.16);
   }
 
   .recent-name {
     min-width: 0;
     overflow: hidden;
-    font-size: 12.5px;
+    font-size: 13.5px;
+    font-weight: 500;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
-  .dot {
+  .recent-tail {
     flex: none;
-    width: 6px;
-    height: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--moon);
   }
 
+  .chevron {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--dim);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .recent-item:hover .chevron,
+  .recent-item.active .chevron {
+    stroke: var(--moon);
+  }
+
   .recent-empty {
-    padding: 6px;
+    padding: 8px 10px;
     color: var(--dim);
-    font-size: 12px;
+    font-size: 13.5px;
     opacity: 0.75;
   }
 </style>

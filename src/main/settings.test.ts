@@ -32,12 +32,25 @@ const withSettings = <A>(
 ) => Settings.use(use).pipe(Effect.provide(Settings.layerAt(directory)), Effect.runPromise);
 
 describe('settings', () => {
-  it('keeps up to three recent sessions of each kind, newest first, and the last one', async () => {
+  it('keeps up to eight recent sessions of each kind, newest first, and the last one', async () => {
     folder = mkdtempSync(join(tmpdir(), 'settings-'));
 
     await withSettings(folder, (settings) =>
-      Effect.forEach([solo('1'), mm3d, solo('2'), solo('3'), solo('1'), solo('4')], (session) =>
-        settings.rememberSession(session)
+      Effect.forEach(
+        [
+          solo('1'),
+          mm3d,
+          solo('2'),
+          solo('3'),
+          solo('4'),
+          solo('5'),
+          solo('6'),
+          solo('7'),
+          solo('8'),
+          solo('1'),
+          solo('9')
+        ],
+        (session) => settings.rememberSession(session)
       )
     );
 
@@ -48,8 +61,20 @@ describe('settings', () => {
         settings.session
       ])
     );
-    expect(recent).toEqual({ mm3d: [mm3d], 'recomp-solo': [solo('4'), solo('1'), solo('3')] });
-    expect(last).toEqual(solo('4'));
+    expect(recent).toEqual({
+      mm3d: [mm3d],
+      'recomp-solo': [
+        solo('9'),
+        solo('1'),
+        solo('8'),
+        solo('7'),
+        solo('6'),
+        solo('5'),
+        solo('4'),
+        solo('3')
+      ]
+    });
+    expect(last).toEqual(solo('9'));
   });
 
   it('remembers the folder each kind of picker chose from', async () => {
